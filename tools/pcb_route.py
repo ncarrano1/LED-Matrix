@@ -466,10 +466,11 @@ def silk(r):
         t.SetText(s_); t.SetLayer(pcbnew.F_SilkS); t.SetPosition(r.pt(x, y))
         t.SetTextSize(VECTOR2I(FromMM(h), FromMM(h))); t.SetTextThickness(FromMM(th or max(0.12, h * 0.15)))
         t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_CENTER); t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_CENTER)
+        t.SetKeepUpright(False)
         t.SetTextAngleDegrees(angle)
         b.Add(t)
-    text('LED MATRIX DRIVER', 3.0, 22.6, 1.4, angle=90)            # reads upward along the west edge
-    text('HUB75 64x64   rev 0.1', 5.4, 22.6, 1.0, angle=90)
+    text('LED MATRIX DRIVER', 5.3, 22.6, 1.4, angle=270)           # reads downward along the west edge
+    text('HUB75 64x64   rev 0.1', 2.9, 22.6, 1.0, angle=270)
     text('5V IN', 6.0, 9.0, 1.0); text('4A  + CENTER', 6.0, 10.6, 0.8)
     text('PANEL 5V OUT', 57.6, 13.6, 0.9)
     j2 = [r.pad('J2', n) for n in (1, 2, 3, 4)]

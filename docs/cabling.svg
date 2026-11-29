@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 700" width="680" height="700" font-family="Helvetica, Arial, sans-serif">
+<style>.th{font-size:14px;font-weight:bold;fill:#2C2C2A;text-anchor:middle;dominant-baseline:central}.ts{font-size:12px;fill:#444441;text-anchor:middle;dominant-baseline:central}.h{font-size:16px;font-weight:bold;fill:#2C2C2A}</style>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="context-stroke" stroke-width="1.5"/></marker></defs>
+<rect width="680" height="700" fill="#ffffff"/>
+<text x="40" y="26" class="h">led_matrix_driver: cabling</text>
+<rect x="250" y="40" width="200" height="300" rx="12" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/><text x="350" y="60" class="th">Driver board</text>
+<rect x="500" y="40" width="140" height="300" rx="12" fill="#E1F5EE" stroke="#0F6E56" stroke-width="0.8"/><text x="570" y="60" class="th">LED panel</text>
+<rect x="40" y="74" width="160" height="56" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="120" y="93" class="th">5 V supply</text><text x="120" y="112" class="ts">4 A, center positive</text>
+<rect x="40" y="172" width="160" height="56" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="120" y="191" class="th">Computer</text><text x="120" y="210" class="ts">USB-C, data only</text>
+<rect x="40" y="270" width="160" height="56" rx="8" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="120" y="289" class="th">SWD programmer</text><text x="120" y="308" class="ts">existing 2x5 cable</text>
+<rect x="262" y="80" width="80" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="302" y="102" class="th">J1 jack</text>
+<rect x="262" y="178" width="80" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="302" y="200" class="th">J4 USB</text>
+<rect x="262" y="276" width="80" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="302" y="298" class="th">P1 SWD</text>
+<rect x="358" y="110" width="80" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="398" y="132" class="th">J2 VH4</text>
+<rect x="358" y="246" width="80" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="398" y="268" class="th">J3 HUB75</text>
+<rect x="512" y="110" width="116" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="570" y="132" class="th">JP1 power</text>
+<rect x="512" y="246" width="116" height="44" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="570" y="268" class="th">HUB75 input</text>
+<line x1="202" y1="102" x2="258" y2="102" stroke="#444441" stroke-width="1.6"  marker-end="url(#a)" />
+<line x1="204" y1="200" x2="258" y2="200" stroke="#444441" stroke-width="1.6"  marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="204" y1="298" x2="258" y2="298" stroke="#444441" stroke-width="1.6"  marker-end="url(#a)" marker-start="url(#a)"/>
+<line x1="440" y1="132" x2="508" y2="132" stroke="#444441" stroke-width="1.6"  marker-end="url(#a)" />
+<line x1="440" y1="268" x2="508" y2="268" stroke="#444441" stroke-width="1.6"  marker-end="url(#a)" />
+<text x="40" y="380" class="h">Power cable J2 to JP1 (straight through)</text>
+<text x="185" y="410" class="th">J2 on the driver board</text><text x="495" y="410" class="th">JP1 on the panel</text>
+<rect x="110" y="430" width="150" height="36" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/><text x="185" y="448" class="th">Pin 1, +5V</text>
+<rect x="420" y="430" width="150" height="36" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/><text x="495" y="448" class="th">5V</text>
+<line x1="262" y1="448" x2="416" y2="448" stroke="#D85A30" stroke-width="1.6"  marker-end="url(#a)" />
+<rect x="110" y="474" width="150" height="36" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/><text x="185" y="492" class="th">Pin 2, +5V</text>
+<rect x="420" y="474" width="150" height="36" rx="6" fill="#FAECE7" stroke="#993C1D" stroke-width="0.8"/><text x="495" y="492" class="th">5V</text>
+<line x1="262" y1="492" x2="416" y2="492" stroke="#D85A30" stroke-width="1.6"  marker-end="url(#a)" />
+<rect x="110" y="518" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="185" y="536" class="th">Pin 3, GND</text>
+<rect x="420" y="518" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="495" y="536" class="th">GND</text>
+<line x1="262" y1="536" x2="416" y2="536" stroke="#888780" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)" />
+<rect x="110" y="562" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="185" y="580" class="th">Pin 4, GND</text>
+<rect x="420" y="562" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="495" y="580" class="th">GND</text>
+<line x1="262" y1="580" x2="416" y2="580" stroke="#888780" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)" />
+<text x="340" y="624" class="ts">Both headers viewed with the locking wall at the bottom. Solid = 5 V, dashed = ground.</text>
+<text x="340" y="650" class="ts">HUB75 ribbon: 16-way IDC, keyed, pin 1 to pin 1 (the red stripe is pin 1 = R1).</text>
+</svg>
