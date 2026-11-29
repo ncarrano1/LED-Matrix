@@ -1,0 +1,9 @@
+*-backups/
+*.kicad_prl
+*.lck
+_autosave-*
+*-bak
+~*
+fp-info-cache
+.DS_Store
+*.kicad_sch-bak
