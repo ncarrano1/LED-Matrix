@@ -131,9 +131,17 @@ def write_step(path, name, solids):
 # ---------------------------------------------------------------- design
 TILT = 60.0                                   # screen angle from the ground, degrees
 PANEL_W, PANEL_H, PANEL_T = 128.0, 128.0, 14.5
-STAND_W = 100.0                               # stand is narrower than the panel
+STAND_W = 126.0                               # every part of the stand has this width, so it prints on its side
+BOARD_T0 = (STAND_W - 90.0) / 2               # board is centred on the back plate
 WALL = 4.0
-BASE_DEPTH = 150.0
+BASE_DEPTH = 165.0
+BASE_W = 126.0
+PAD = 3.0                                     # stand-off pads between the panel and the panel plate
+PLATE_T = 5.0                                 # panel plate thickness
+# M3 threaded holes on the panel's back, from Waveshare's drawing RGB-Matrix-P2-64x64-2D.dwg,
+# measured from the panel centre: (0, +-56.85) and (+-56.85, +-44.0). The four side holes are used.
+PANEL_M3 = [(-56.85, -44.0), (56.85, -44.0), (-56.85, 44.0), (56.85, 44.0)]
+PANEL_PIN = [(-56.0, -29.0), (56.0, -29.0), (-56.0, 29.0), (56.0, 29.0)]   # 3 mm features on the drawing: cleared with 5 mm holes
 STANDOFF = 6.0
 BOARD_W, BOARD_H, PCB_T = 90.0, 60.0, 1.6
 
@@ -143,7 +151,7 @@ X, Y, Z = (1., 0., 0.), (0., 1., 0.), (0., 0., 1.)
 U = (U2[0], 0., U2[1]); Bk = (B2[0], 0., B2[1])
 B0 = (30.0, 10.0)                              # back-bottom corner of the panel (side view x, z)
 F0 = (B0[0] - PANEL_T * B2[0], B0[1] - PANEL_T * B2[1])
-A = (138.0, WALL)                              # foot of the back plate, front face (side view)
+A = (150.0, WALL)                              # foot of the back plate, front face (side view)
 D2 = norm((-0.45, 0., 0.893))                  # up the back plate
 Dv = D2
 NR = cross(Dv, (0., -1., 0.))                  # rear-facing normal of the back plate
@@ -162,31 +170,58 @@ def side(p):                                   # side-view (x, z) -> world, on t
 
 def stand():
     out = []
-    px = lambda p: (p[0], p[1])
-    heel_top = (B0[0] + 8 * U2[0], B0[1] + 8 * U2[1])
-    profile = [(0, 0), (BASE_DEPTH, 0), (BASE_DEPTH, WALL), (40, WALL),
-               (heel_top[0] + WALL * B2[0], heel_top[1] + WALL * B2[1]), heel_top, B0, F0, (8, WALL), (0, WALL)]
-    frame = ((0., STAND_W / 2, 0.), X, Z, (0., -1., 0.))
-    out.append(prism('stand_base_and_cradle', GREY, frame[0], frame[1], frame[2], frame[3], profile, STAND_W))
-    out.append(prism('stand_gusset', GREY, frame[0], frame[1], frame[2], frame[3],
+    frame = ((0., BASE_W / 2, 0.), X, Z, (0., -1., 0.))
+    out.append(prism('stand_base', GREY, frame[0], frame[1], frame[2], frame[3],
+                     [(0, 0), (BASE_DEPTH, 0), (BASE_DEPTH, WALL), (0, WALL)], BASE_W))
+    f100 = ((0., STAND_W / 2, 0.), X, Z, (0., -1., 0.))
+    out.append(prism('stand_gusset', GREY, f100[0], f100[1], f100[2], f100[3],
                      [(A[0] - 20, WALL), (A[0], WALL), (A[0] + 22 * Dv[0], A[1] + 22 * Dv[2])], STAND_W))
-    # back plate: carries the driver board and props the top of the panel
+    # panel plate: a frame parallel to the panel's back, screwed to four of its M3 holes
+    S_LO = -6.0                                 # starts inside the base
+    S_LEN = 122.0
+    po = add(add((B0[0], BASE_W / 2, B0[1]), mul(Bk, PAD)), mul(U, S_LO))
+    hole = lambda yc, hc, r: circle(hc + PANEL_H / 2 - S_LO, BASE_W / 2 - yc, r)
+    # C-shaped: a rail along the bottom and one along the top, joined down the -Y side only.
+    # The open +Y side leaves the panel's connectors clear and means nothing bridges when printed on its side.
+    s1, s2, tw = 28 - S_LO, 100 - S_LO, BASE_W - 18
+    outline = [(0, 0), (s1, 0), (s1, tw), (s2, tw), (s2, 0), (S_LEN, 0), (S_LEN, BASE_W), (0, BASE_W)]
+    holes = [hole(y, h, 1.7) for y, h in PANEL_M3] + [hole(y, h, 2.5) for y, h in PANEL_PIN if y < 0]
+    out.append(prism('stand_panel_plate', GREY, po, U, (0., -1., 0.), Bk, outline, PLATE_T, holes))
+    pf = add((B0[0], 0., B0[1]), mul(Bk, PAD))  # plate front face, at the panel's bottom edge, centre line
+    for y, h in PANEL_M3:
+        c = (h + PANEL_H / 2, y)
+        out.append(prism('stand_panel_pad', GREY, pf, U, Y, mul(Bk, -1), circle(c[0], c[1], 4.5), PAD, [circle(c[0], c[1], 1.7)]))
+    # short toe under the plate so its foot is well bonded to the base
+    q = lambda h, off: (B0[0] + off * B2[0] + h * U2[0], B0[1] + off * B2[1] + h * U2[1])
+    out.append(prism('stand_plate_foot', GREY, frame[0], frame[1], frame[2], frame[3],
+                     [(q(-7, PAD + PLATE_T)[0], WALL), (q(-7, PAD + PLATE_T)[0] + 16, WALL), q(14, PAD + PLATE_T)], BASE_W))
+    # back plate: carries the driver board
     o = (A[0] - 4 * Dv[0], STAND_W / 2, A[1] - 4 * Dv[2])
-    holes = [circle(4 + BOARD_S0 + by, 5 + bx, 1.7) for bx, by in ((4, 4), (86, 4), (4, 56), (86, 56))]
+    bholes = [circle(4 + BOARD_S0 + by, BOARD_T0 + bx, 1.7) for bx, by in ((4, 4), (86, 4), (4, 56), (86, 56))]
     out.append(prism('stand_back_plate', GREY, o, Dv, (0., -1., 0.), NR, [(0, 0), (PLATE_L + 4, 0), (PLATE_L + 4, STAND_W), (0, STAND_W)],
-                     WALL, holes))
+                     WALL, bholes))
     for bx, by in ((4, 4), (86, 4), (4, 56), (86, 56)):
-        c = (4 + BOARD_S0 + by, 5 + bx)
+        c = (4 + BOARD_S0 + by, BOARD_T0 + bx)
         out.append(prism('stand_boss', GREY, add(o, mul(NR, WALL)), Dv, (0., -1., 0.), NR, circle(c[0], c[1], 4.0), STANDOFF,
                          [circle(c[0], c[1], 1.7)]))
-    # pad between the back plate and the panel's back, near the top of the panel
-    def onplate(q):
-        # from q on the panel's back, travel along B2 until the plate's front face
+    # top link: joins the back plate to the top rail of the panel plate, closing the triangle
+    def onplate(p_):
         den = B2[0] * Dv[2] - B2[1] * Dv[0]
-        lam = ((A[0] - q[0]) * Dv[2] - (A[1] - q[1]) * Dv[0]) / den
-        return (q[0] + lam * B2[0], q[1] + lam * B2[1])
-    q1 = (B0[0] + 92 * U2[0], B0[1] + 92 * U2[1]); q2 = (B0[0] + 104 * U2[0], B0[1] + 104 * U2[1])
-    out.append(prism('stand_top_rest', GREY, frame[0], frame[1], frame[2], frame[3], [q1, onplate(q1), onplate(q2), q2], STAND_W))
+        lam = ((A[0] - p_[0]) * Dv[2] - (A[1] - p_[1]) * Dv[0]) / den
+        assert lam > 0, 'back plate cuts into the panel plate'
+        return (p_[0] + lam * B2[0], p_[1] + lam * B2[1])
+    q1, q2 = q(102, PAD + PLATE_T), q(114, PAD + PLATE_T)
+    out.append(prism('stand_top_link', GREY, f100[0], f100[1], f100[2], f100[3], [q1, onplate(q1), onplate(q2), q2], STAND_W))
+    return out
+
+
+def screws():
+    """M3 screws through the panel plate into the panel (heads on the rear of the plate)."""
+    out = []
+    pr = add((B0[0], 0., B0[1]), mul(Bk, PAD + PLATE_T))
+    for y, h in PANEL_M3:
+        c = (h + PANEL_H / 2, y)
+        out.append(prism('m3_screw_head', METAL, pr, U, (0., -1., 0.), Bk, circle(c[0], -c[1], 2.75, 12), 3.0))
     return out
 
 
@@ -204,7 +239,7 @@ def panel():
 
 def board():
     """Driver board on the bosses, components facing the rear, north edge (jack, J2) downward."""
-    o = add(add(add((A[0] - 4 * Dv[0], STAND_W / 2, A[1] - 4 * Dv[2]), mul(Dv, 4 + BOARD_S0)), mul((0., -1., 0.), 5)), mul(NR, WALL + STANDOFF))
+    o = add(add(add((A[0] - 4 * Dv[0], STAND_W / 2, A[1] - 4 * Dv[2]), mul(Dv, 4 + BOARD_S0)), mul((0., -1., 0.), BOARD_T0)), mul(NR, WALL + STANDOFF))
     E, S = (0., -1., 0.), Dv
     Bp = lambda bx, by, bz: add(add(add(o, mul(E, bx)), mul(S, by)), mul(NR, bz))
     def part(name, col, x1, x2, y1, y2, z1, z2):
@@ -246,12 +281,12 @@ def assembly():
     cb = []
     # HUB75 ribbon: J3 -> round the -Y edge of the back plate -> panel data input
     cb.append(box('ribbon_plug_board', BLACK, Bp(80.0, 16.4, PCB_T + 9.0), Dv, (0., -1., 0.), NR, 29.0, 9.6, 6.0))
-    cb += cable('hub75_ribbon', RIBBON, [Bp(89.0, 30.9, 13.5), Bp(102.0, 30.9, 13.5), Bp(102.0, 30.9, -16.0), P(34.8, 60.0, 26.0),
+    cb += cable('hub75_ribbon', RIBBON, [Bp(89.0, 30.9, 13.5), Bp(113.0, 30.9, 13.5), Bp(113.0, 30.9, -16.0), P(34.8, 60.0, 26.0),
                                          P(34.8, 60.0, 20.0)], Dv, 20.3, 1.0)
     cb.append(box('ribbon_plug_panel', BLACK, P(30.0, 45.5, PANEL_T + 4), Y, U, Bk, 9.6, 29.0, 6.0))
     # panel power: J2 -> same edge -> panel JP1
     cb.append(box('vh_plug_board', WHITE, Bp(66.5, 0.6, PCB_T + 3.5), Dv, (0., -1., 0.), NR, 6.0, 15.0, 9.0))
-    cb += cable('panel_power_cable', RED, [Bp(74.0, 3.6, 17.0), Bp(74.0, -9.0, 17.0), Bp(102.0, -9.0, 17.0), Bp(102.0, -9.0, -16.0),
+    cb += cable('panel_power_cable', RED, [Bp(74.0, 3.6, 17.0), Bp(74.0, -9.0, 17.0), Bp(113.0, -9.0, 17.0), Bp(113.0, -9.0, -16.0),
                                            P(75.4, 46.4, 27.0), P(75.4, 46.4, 21.0)], NR, 6.0, 1.6)
     cb.append(box('vh_plug_panel', WHITE, P(71.4, 38.9, PANEL_T + 4), Y, U, Bk, 8.0, 15.0, 7.0))
     # 5 V supply: barrel plug into J1 (pointing down the plate), cable off the back of the base
@@ -262,7 +297,7 @@ def assembly():
     cb.append(box('usb_plug', DARK, Bp(-24.0, 35.0, PCB_T + 0.2), Dv, (0., -1., 0.), NR, 10.0, 24.0, 6.5))
     q0 = Bp(-24.0, 40.0, PCB_T + 3.4)
     cb += cable('usb_cable', DARK, [q0, (q0[0], q0[1] + 30, q0[2]), (q0[0] + 40, q0[1] + 45, 6.0), (BASE_DEPTH + 40, q0[1] + 45, 6.0)], Z, 3.5, 3.5)
-    return st, pn, bd, cb
+    return st, pn + screws(), bd, cb
 
 
 def render(solids, path, eye, title, labels=(), zoom=1.0):
@@ -290,20 +325,38 @@ def render(solids, path, eye, title, labels=(), zoom=1.0):
                 continue
             k = 0.5 + 0.5 * max(0.0, dot(n, light))
             col = tuple(min(1.0, c * k + 0.04) for c in s_.colour)
-            polys = [outer]
-            if len(outer) == 4:
-                e1 = math.dist(outer[0], outer[1]); e2 = math.dist(outer[1], outer[2])
-                n1, n2 = max(1, int(e1 / 12)), max(1, int(e2 / 12))
-                polys = []
-                for i in range(n1):
-                    for j in range(n2):
-                        def at(u_, v_):
-                            a_ = add(outer[0], mul(sub(outer[1], outer[0]), u_))
-                            return add(a_, mul(sub(outer[2], outer[1]), v_))
-                        polys.append([at(i / n1, j / n2), at((i + 1) / n1, j / n2), at((i + 1) / n1, (j + 1) / n2), at(i / n1, (j + 1) / n2)])
+            def inside(poly2, px, py):
+                r_ = False
+                for i in range(len(poly2)):
+                    (x1, y1), (x2, y2) = poly2[i], poly2[(i + 1) % len(poly2)]
+                    if (y1 > py) != (y2 > py) and px < (x2 - x1) * (py - y1) / (y2 - y1) + x1:
+                        r_ = not r_
+                return r_
+            e1v = norm(sub(outer[1], outer[0])); e2v = cross(n, e1v)
+            to2 = lambda v: (dot(sub(v, outer[0]), e1v), dot(sub(v, outer[0]), e2v))
+            to3 = lambda x, y: add(add(outer[0], mul(e1v, x)), mul(e2v, y))
+            o2 = [to2(v) for v in outer]; h2 = [[to2(v) for v in hl] for hl in holes]
+            x0, x1 = min(p_[0] for p_ in o2), max(p_[0] for p_ in o2)
+            y0, y1 = min(p_[1] for p_ in o2), max(p_[1] for p_ in o2)
+            simple = len(outer) == 4 and not holes
+            cell = 12.0 if simple else 2.5
+            small = (x1 - x0) * (y1 - y0) < 150 and not holes
+            polys = []
+            if small:
+                polys = [outer]
+            else:
+                nx, ny = max(1, int(round((x1 - x0) / cell))), max(1, int(round((y1 - y0) / cell)))
+                dx_, dy_ = (x1 - x0) / nx, (y1 - y0) / ny
+                for i in range(nx):
+                    for j in range(ny):
+                        cx_, cy_ = x0 + (i + 0.5) * dx_, y0 + (j + 0.5) * dy_
+                        if not simple and (not inside(o2, cx_, cy_) or any(inside(h_, cx_, cy_) for h_ in h2)):
+                            continue
+                        polys.append([to3(x0 + i * dx_, y0 + j * dy_), to3(x0 + (i + 1) * dx_, y0 + j * dy_),
+                                      to3(x0 + (i + 1) * dx_, y0 + (j + 1) * dy_), to3(x0 + i * dx_, y0 + (j + 1) * dy_)])
             for pl in polys:
                 c = tuple(sum(v[k_] for v in pl) / len(pl) for k_ in range(3))
-                tiles.append((dot(c, w), [proj(v) for v in pl], col, len(polys) == 1))
+                tiles.append((dot(c, w), [proj(v) for v in pl], col, small))
     tiles.sort(key=lambda t_: t_[0])
     fig, ax = plt.subplots(figsize=(10, 7.5), dpi=140)
     for _, pts, col, edged in tiles:
@@ -329,16 +382,18 @@ def main():
     allp = st + pn + bd + cb
     _, P = panel(); _, Bp = board()
     rear_labels = [('Driver board', Bp(40, 22, 2), (95, 78)), ('5 V supply in (J1)', Bp(17, -22, 10), (70, -34)),
-                   ('Panel power (J2 to JP1)', Bp(96, -9, 17), (-62, -40)), ('HUB75 ribbon (J3 to data input)', Bp(98, 31, 14), (-62, 30)),
+                   ('Panel power (J2 to JP1)', Bp(100, -9, 17), (-62, -40)), ('HUB75 ribbon (J3 to data input)', Bp(104, 31, 14), (-62, 30)),
                    ('USB-C to computer', Bp(-20, 40, 6), (58, 34)), ('Buttons and SWD', Bp(45, 55, 3), (60, 60)),
-                   ('LED panel', P(110, 118, PANEL_T), (-52, 30))]
+                   ('LED panel', P(110, 124, PANEL_T), (-52, 30)), ('M3 screws into the panel', P(64 - 56.85, 108, PANEL_T + PAD + PLATE_T + 3), (-70, 62))]
     render(allp, os.path.join(OUT, 'assembly_front.png'), (-0.8, -0.55, 0.35), 'Front: screen at %g degrees from the desk' % TILT,
-           [('LED panel 128 x 128 mm', P(30, 110, -0.4), (-70, 45)), ('Stand', (6, -50, 2), (-50, -25))], zoom=0.85)
+           [('LED panel 128 x 128 mm', P(30, 110, -0.4), (-70, 45)), ('Stand', (6, -63, 2), (-50, -25))], zoom=0.85)
     render(allp, os.path.join(OUT, 'assembly_rear.png'), (0.75, -0.6, 0.45), 'Rear: driver board, power and cabling', rear_labels, zoom=0.8)
     render(allp, os.path.join(OUT, 'assembly_side.png'), (0., -1., 0.0), 'Side: screen %g degrees from the desk' % TILT,
-           [('%g deg' % TILT, (F0[0] + 6, -50, F0[1] + 2), (-45, 12)), ('Cradle', (24, -50, 9), (-40, -22)),
-            ('Top rest', (B0[0] + 98 * U2[0] + 4, -50, B0[1] + 98 * U2[1] - 2), (10, 45)),
-            ('Back plate', (A[0] + 30 * Dv[0], -50, A[1] + 30 * Dv[2]), (48, -4)), ('Driver board', Bp(102, 30, 1), (62, 40))], zoom=0.8)
+           [('%g deg' % TILT, (F0[0] + 6, -63, F0[1] + 2), (-45, 12)),
+            ('Panel plate, 4x M3 into the panel', (B0[0] + 60 * U2[0] + 6, -63, B0[1] + 60 * U2[1] - 3), (-10, -95)),
+            ('Top link', (B0[0] + 108 * U2[0] + 12, -63, B0[1] + 108 * U2[1] - 5), (10, 45)),
+            ('Back plate', (A[0] + 30 * Dv[0], -63, A[1] + 30 * Dv[2]), (48, -4)), ('Driver board', Bp(102, 30, 1), (62, 40))], zoom=0.8)
+    render(st + screws(), os.path.join(OUT, 'stand_front.png'), (-0.75, -0.55, 0.45), 'Stand from the front: panel plate with its four M3 holes')
     render(st, os.path.join(OUT, 'stand_only.png'), (0.7, -0.6, 0.5), 'Stand on its own (printed part)')
     # numbers for the notes
     top = (F0[0] + PANEL_H * U2[0], F0[1] + PANEL_H * U2[1])

@@ -6,32 +6,60 @@ parameter at the top of that script.
 | File | What it is |
 |---|---|
 | `stand.step` | The stand on its own, for 3D printing |
-| `assembly.step` | Stand, LED panel, driver board, and all cables |
-| `assembly_front.png`, `assembly_rear.png`, `assembly_side.png`, `stand_only.png` | Rendered views |
+| `assembly.step` | Stand, LED panel, driver board, screws and all cables |
+| `assembly_front.png`, `assembly_rear.png`, `assembly_side.png`, `stand_front.png` | Rendered views |
 
 ![rear](assembly_rear.png)
 ![side](assembly_side.png)
+![stand](stand_front.png)
+
+## How the panel is fixed
+
+The panel screws to the stand through four of its own M3 threaded holes.
+Hole positions are from Waveshare's drawing `RGB-Matrix-P2-64x64-2D.dwg`
+(converted with LibreDWG), measured from the centre of the panel's back:
+
+| Feature on the drawing | Position (mm from centre) | Used |
+|---|---|---|
+| M3 threaded hole, 4 off | (-56.85, -44), (56.85, -44), (-56.85, 44), (56.85, 44) | Yes, all four |
+| M3 threaded hole, 2 off | (0, -56.85), (0, 56.85) | No |
+| 3 mm round feature, 2 off | (-56, -29), (56, -29) | Cleared by 5 mm holes in the plate |
+| Corner bosses, 4 off | (-56, -56), (56, -56), (-56, 56), (56, 56) | Outside the plate's contact pads |
+
+The drawing's back-case outline is 127.2 mm square; the front is 127.8 mm.
 
 ## The stand
 
-- Holds the panel with the screen 60 degrees from the desk (leaning back
-  30 degrees from vertical).
-- Footprint 150 mm deep by 100 mm wide. The panel is 128 mm wide, so it
-  overhangs the stand by 14 mm each side. Overall height about 128 mm.
-- **Cradle** at the front: the panel's bottom edge sits in a ledge with a
-  small heel behind it.
-- **Top rest**: a pad that meets the back of the panel 92 to 104 mm up
-  from its bottom edge.
-- **Back plate**: rises from the rear of the base at 63 degrees. The
-  driver board bolts to its rear face on four 6 mm bosses, components
-  facing backward.
-- The panel is held by gravity, not by screws.
+- Holds the screen 60 degrees from the desk (leaning back 30 degrees).
+- Footprint 165 mm deep by 126 mm wide; about 128 mm tall with the panel.
+- **Panel plate**: a C-shaped frame 5 mm thick, parallel to the panel's
+  back. It has a rail along the bottom and one along the top, joined down
+  one side. The open side and the open middle leave the panel's connectors
+  and cables clear.
+- **Pads**: four round pads 3 mm tall, one at each M3 hole, so the plate
+  touches the panel only at the screws and stands 3 mm off the rest of
+  the back.
+- **Back plate**: rises from the rear of the base at 63 degrees and
+  carries the driver board on four 6 mm bosses.
+- **Top link**: joins the back plate to the top rail of the panel plate,
+  so the three plates and the base form a closed triangle.
+
+## Hardware
+
+| Qty | Part | Where |
+|---|---|---|
+| 4 | M3 x 12 machine screw | Through the panel plate and pads (8 mm) into the panel |
+| 4 | M3 x 16 machine screw and M3 nut | Driver board to the back plate |
+
+The depth of the panel's threaded holes is not dimensioned on the
+drawing. M3 x 12 gives 4 mm of thread in the panel. Run a screw into a
+bare hole first and stop if it bottoms out; use M3 x 10 with a thinner
+engagement if it does.
 
 ## Driver board mounting
 
-- Four holes on the board's 82 x 52 mm pattern, 3.4 mm diameter, through
-  the bosses and the plate.
-- Hardware: four M3 x 16 screws and four M3 nuts.
+- Four 3.4 mm holes on the board's 82 x 52 mm pattern, through the bosses
+  and the back plate.
 - The board is mounted with its power edge (J1 and J2) downward:
   - J1 (5 V in) points down the plate; the supply cable leaves along the
     desk to the rear.
@@ -44,34 +72,35 @@ parameter at the top of that script.
 
 | Cable | Route |
 |---|---|
-| HUB75 ribbon | From J3, round the left edge of the back plate, forward to the panel's data input |
+| HUB75 ribbon | From J3, round the left edge of the back plate, forward through the open middle of the panel plate to the panel's data input |
 | Panel power | From J2, round the same edge, forward to the panel's power header JP1 |
 | 5 V supply | Into J1 from below, then along the desk to the rear |
 | USB-C | Out of the right-hand side |
 
-The supplied 30 cm ribbon is longer than this route needs; the model shows
-the path, not the slack.
-
 ## Printing
 
-- Print on its side (the 150 x 128 mm profile on the bed, 100 mm tall).
-  Nothing overhangs in that orientation, so it needs no supports.
-- `stand.step` contains eight bodies that touch or overlap (base and
-  cradle, gusset, back plate, top rest, four bosses). Slicers merge them
-  into one object. A CAD program will show them as separate bodies.
-- Wall thickness is 4 mm throughout.
+- Print on its side, with the side that has the panel plate's joining
+  rail on the bed. Every part of the stand is the same 126 mm width, so
+  each one starts on the bed and nothing bridges. The print is 126 mm
+  tall on a footprint of about 165 x 128 mm.
+- `stand.step` contains 14 bodies that touch or overlap. Slicers merge
+  them into one object. A CAD program will show them as separate bodies.
+- The bosses and pads print as short horizontal cylinders, which most
+  printers handle without support.
 
 ## What is approximate or unverified
 
-- **Panel mounting holes are not used.** Waveshare's product page gives
-  the outline (128 x 128 x 14.5 mm) but not the hole positions, so the
-  stand cradles the panel instead.
-- **The back of the panel is not modelled in detail.** The top rest
-  assumes a flat surface 92 to 104 mm up from the bottom edge, within
-  50 mm of the centre line. Check your panel there before printing; the
-  rest position is two numbers in the script.
-- **Connector positions on the panel's back** were measured from
-  Waveshare's photograph and are good to a few millimetres only.
+- **Thread depth** in the panel is unknown (see Hardware).
+- **The 3 mm features at (56, -29)** are drawn as two concentric circles.
+  I could not tell whether they are pins or holes, so the plate clears
+  them either way on the side where it has a rail.
+- **Which way up the drawing is** relative to the panel's own "up"
+  arrows was not determined. It does not matter for the four holes used,
+  because they are symmetric top to bottom.
+- **How far the threaded bosses stand proud of the back** is not known.
+  The pads sit on whatever surface surrounds each hole.
+- **Connector positions on the panel's back** in the assembly model were
+  measured from a photograph and are good to a few millimetres only.
 - **The driver board is simplified** to the PCB and its larger parts.
   `docs/led_matrix_driver_board.step` has the detailed board.
 - **Cables are schematic**: straight segments showing the route.
