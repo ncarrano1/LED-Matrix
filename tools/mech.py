@@ -40,6 +40,7 @@ def prism(name, colour, origin, ex, ey, ez, outer, height, holes=()):
     assert area > 0, 'profile of %s is not counter-clockwise' % name
     P = lambda p, h: add(add(add(origin, mul(ex, p[0])), mul(ey, p[1])), mul(ez, h))
     s = Solid(name, colour)
+    s.spec = (origin, ex, ey, ez, list(outer), [list(h) for h in holes], height)     # kept for the mesh union in mech_fuse.py
     s.faces.append(([P(p, height) for p in outer], [[P(p, height) for p in reversed(h)] for h in holes]))
     s.faces.append(([P(p, 0) for p in reversed(outer)], [[P(p, 0) for p in h] for h in holes]))
     n = len(outer)
@@ -57,7 +58,11 @@ def box(name, colour, origin, ex, ey, ez, lx, ly, lz):
     return prism(name, colour, origin, ex, ey, ez, [(0, 0), (lx, 0), (lx, ly), (0, ly)], lz)
 
 
-def circle(cx, cy, r, n=16):
+CIRCLE_SEGMENTS = 16
+
+
+def circle(cx, cy, r, n=None):
+    n = n or CIRCLE_SEGMENTS
     return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
 
 
@@ -211,7 +216,9 @@ def stand():
         assert lam > 0, 'back plate cuts into the panel plate'
         return (p_[0] + lam * B2[0], p_[1] + lam * B2[1])
     q1, q2 = q(102, PAD + PLATE_T), q(114, PAD + PLATE_T)
-    out.append(prism('stand_top_link', GREY, f100[0], f100[1], f100[2], f100[3], [q1, onplate(q1), onplate(q2), q2], STAND_W))
+    # narrower than the stand: the two upper panel screws (56.85 mm off centre) must stay reachable from the sides
+    LINK_W = 88.0
+    out.append(prism('stand_top_link', GREY, (0., LINK_W / 2, 0.), X, Z, (0., -1., 0.), [q1, onplate(q1), onplate(q2), q2], LINK_W))
     return out
 
 
@@ -221,7 +228,7 @@ def screws():
     pr = add((B0[0], 0., B0[1]), mul(Bk, PAD + PLATE_T))
     for y, h in PANEL_M3:
         c = (h + PANEL_H / 2, y)
-        out.append(prism('m3_screw_head', METAL, pr, U, (0., -1., 0.), Bk, circle(c[0], -c[1], 2.75, 12), 3.0))
+        out.append(prism('m3_screw_head', METAL, pr, U, (0., -1., 0.), Bk, circle(c[0], -c[1], 2.75), 3.0))
     return out
 
 
@@ -391,7 +398,7 @@ def main():
     render(allp, os.path.join(OUT, 'assembly_side.png'), (0., -1., 0.0), 'Side: screen %g degrees from the desk' % TILT,
            [('%g deg' % TILT, (F0[0] + 6, -63, F0[1] + 2), (-45, 12)),
             ('Panel plate, 4x M3 into the panel', (B0[0] + 60 * U2[0] + 6, -63, B0[1] + 60 * U2[1] - 3), (-10, -95)),
-            ('Top link', (B0[0] + 108 * U2[0] + 12, -63, B0[1] + 108 * U2[1] - 5), (10, 45)),
+            ('Top link', (B0[0] + 108 * U2[0] + 12, -44, B0[1] + 108 * U2[1] - 5), (10, 45)),
             ('Back plate', (A[0] + 30 * Dv[0], -63, A[1] + 30 * Dv[2]), (48, -4)), ('Driver board', Bp(102, 30, 1), (62, 40))], zoom=0.8)
     render(st + screws(), os.path.join(OUT, 'stand_front.png'), (-0.75, -0.55, 0.45), 'Stand from the front: panel plate with its four M3 holes')
     render(st, os.path.join(OUT, 'stand_only.png'), (0.7, -0.6, 0.5), 'Stand on its own (printed part)')

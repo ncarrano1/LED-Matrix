@@ -5,7 +5,8 @@ parameter at the top of that script.
 
 | File | What it is |
 |---|---|
-| `stand.step` | The stand on its own, for 3D printing |
+| `stand.stl` | **The file to upload for 3D printing.** One fused, watertight solid, in millimetres |
+| `stand.step` | The same stand as 14 separate bodies, for editing in CAD. Print services reject this one as an assembly |
 | `assembly.step` | Stand, LED panel, driver board, screws and all cables |
 | `assembly_front.png`, `assembly_rear.png`, `assembly_side.png`, `stand_front.png` | Rendered views |
 
@@ -42,13 +43,14 @@ The drawing's back-case outline is 127.2 mm square; the front is 127.8 mm.
 - **Back plate**: rises from the rear of the base at 63 degrees and
   carries the driver board on four 6 mm bosses.
 - **Top link**: joins the back plate to the top rail of the panel plate,
-  so the three plates and the base form a closed triangle.
+  so the three plates and the base form a closed triangle. It is 88 mm
+  wide, narrower than the rest, to leave the upper screws reachable.
 
 ## Hardware
 
 | Qty | Part | Where |
 |---|---|---|
-| 4 | M3 x 12 machine screw | Through the panel plate and pads (8 mm) into the panel |
+| 4 | M3 x 12 socket-head cap screw | Through the panel plate and pads (8 mm) into the panel. Fit them with a 2.5 mm hex key from the open sides of the stand |
 | 4 | M3 x 16 machine screw and M3 nut | Driver board to the back plate |
 
 The depth of the panel's threaded holes is not dimensioned on the
@@ -79,14 +81,26 @@ engagement if it does.
 
 ## Printing
 
-- Print on its side, with the side that has the panel plate's joining
-  rail on the bed. Every part of the stand is the same 126 mm width, so
-  each one starts on the bed and nothing bridges. The print is 126 mm
-  tall on a footprint of about 165 x 128 mm.
-- `stand.step` contains 14 bodies that touch or overlap. Slicers merge
-  them into one object. A CAD program will show them as separate bodies.
-- The bosses and pads print as short horizontal cylinders, which most
-  printers handle without support.
+- Upload `stand.stl`. It is made by `tools/mech_fuse.py`, which unions
+  the 14 bodies with the manifold3d library and then drills every screw
+  hole through the result. Run it with `tools/.venv/bin/python`.
+- Checks on the STL: one shell, every edge shared by exactly two
+  triangles, no coincident points, 165 x 126 x 109 mm, 235 cm3.
+- If the service asks for units, choose millimetres.
+- Thinnest wall is 2.3 mm (the bosses); everything else is 2.8 mm or more.
+- For printing at home: lay it on its side, with the panel plate's
+  joining rail on the bed. The only bridge is the top link, 9 to 18 mm.
+- It is a solid 4 to 5 mm design and has not been lightened. At 235 cm3
+  the material cost at a print service will be noticeable; ask if you
+  want pockets cut into the base and back plate.
+
+## Access to the panel screws
+
+The two upper panel screws sit behind the top link's height, so the link
+is only 88 mm wide and stops 13 mm short of each screw. All four screws
+are reached from the open sides of the stand. There is about 18 mm behind
+the upper screws and 38 mm behind the lower ones, enough for an M3 x 12
+and the short arm of a hex key.
 
 ## What is approximate or unverified
 
@@ -105,5 +119,5 @@ engagement if it does.
   `docs/led_matrix_driver_board.step` has the detailed board.
 - **Cables are schematic**: straight segments showing the route.
 - The STEP files were read back successfully by KiCad's STEP importer.
-  They have not been opened in a mechanical CAD program or a slicer, and
-  nothing has been printed.
+  `stand.stl` passed the checks listed under Printing. Neither has been
+  opened in a slicer here, and nothing has been printed.
