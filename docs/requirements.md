@@ -66,8 +66,8 @@ Verification against Waveshare's "HUB75 INPUT" drawing
 | 3.3 V | LDO from the 5 V rail. Feeds the MCU and flash only. |
 | SWD header P1 | 2x5, 1.27 mm. 1 NRST, 2 SWCLK, 3 NC, 4 SWDIO, 5 GND, 6 GND, 7 3.3V, 8 3.3V, 9 NC, 10 NC. Pin 1 marked on silkscreen. This is NOT the ARM Cortex-10 pinout; it follows the existing cable. |
 | Controls | Reset button, BOOT0 button (USB DFU), one user button. |
-| Indicators | Status LED (MCU driven), power LED (3.3 V). |
-| Test points | 5 V, 3.3 V, GND. |
+| Indicators | Status LED (yellow, MCU driven), power LED (green, on the 5 V rail). |
+| Test points | 5 V, 3.3 V, GND, as bare pads. |
 | Board | 2 layers, 1 oz, at most 100 x 100 mm, four M3 mounting holes. |
 
 ### Decisions taken in this plan
