@@ -9,3 +9,4 @@ fp-info-cache
 *.kicad_sch-bak
 tools/_*
 tools/__pycache__/
+.history/
