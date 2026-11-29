@@ -116,8 +116,21 @@ of JLCPCB's capability page; the page could not be read in full today.
 - J2 is now a JST VH 3.96 mm 4-pin header instead of a screw terminal.
   C4 moved from beside the old terminal to just below the new header.
 - The `JLCJLCJLCJLC` order-number marker was removed from the silkscreen.
-- Pin order of J2: Waveshare's drawing of the panel shows its power header
-  as GND, GND, 5V, 5V. J2 uses +5V, +5V, GND, GND from pin 1, which is the
-  same order seen from the other end of a straight cable. Which end of the
-  panel's header is pin 1, relative to its latch, was read from a small
-  drawing and is not confirmed. The silkscreen marks +5V and GND at J2.
+- Pin order of J2, settled from Waveshare's own images of the panel
+  (wiki file `RGB-Matrix-P2-64x6403.png`):
+  - The panel's power header JP1 is labelled GND at one end and +5V at the
+    other; the drawing beside it lists GND, GND, 5V, 5V.
+  - In the photo the four pins sit close to one long edge of the header
+    and the locking wall is on the other. A VH header is built that way,
+    which fixes how a plug can go on.
+  - Turned so the locking wall is at the bottom, the panel header reads
+    5V, 5V, GND, GND from left to right.
+  - J2 on this board, seen the same way (locking wall toward the board
+    centre), reads +5V, +5V, GND, GND from pin 1. KiCad's footprint and
+    JLCPCB's footprint for the JST B4P-VH agree on where pin 1 and the
+    wall are.
+  - So a cable wired straight through (position 1 to position 1) connects
+    +5V to 5V and GND to GND. The wiring of J2 did not need to change.
+  - What this cannot cover is the cable itself: ready-made VH to VH cables
+    exist in both straight and crossed versions. Check the cable with a
+    multimeter before the panel is connected.

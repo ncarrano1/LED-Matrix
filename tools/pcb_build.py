@@ -12,6 +12,8 @@ import pcbnew
 from pcbnew import VECTOR2I, FromMM, ToMM
 from sexp import parse, find, first
 import placement as P
+import step_models
+MODELS = {}
 
 PRJ = os.path.dirname(HERE)
 FPDIR = '/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints'
@@ -142,6 +144,8 @@ def place_refs(board):
 def build():
     comps, nets = load_netlist()
     make_local_footprints()
+    global MODELS
+    MODELS = step_models.build(os.path.join(PRJ, 'led_matrix_driver.3dshapes'))
     path = os.path.join(PRJ, 'led_matrix_driver.kicad_pcb')
     board = pcbnew.NewBoard(path)
     board.GetDesignSettings().SetBoardThickness(FromMM(1.6))
@@ -157,6 +161,16 @@ def build():
         libdir = LOCAL if lib == 'led_matrix_driver' else '%s/%s.pretty' % (FPDIR, lib)
         fp = pcbnew.FootprintLoad(libdir, name)
         fp.SetFPID(pcbnew.LIB_ID(lib, name))
+        # 3D models: project models where KiCad's library has none, and the matching 7x7 QFN-48 for the MCU
+        newmodel = None
+        if name in MODELS:
+            newmodel = '${KIPRJMOD}/led_matrix_driver.3dshapes/' + MODELS[name]
+        elif name == 'QFN-48-1EP_7x7mm_P0.5mm_EP5.6x5.6mm':
+            newmodel = '${KICAD10_3DMODEL_DIR}/Package_DFN_QFN.3dshapes/QFN-48-1EP_7x7mm_P0.5mm_EP5.15x5.15mm.step'
+        if newmodel:
+            fp.Models().clear()
+            m = pcbnew.FP_3DMODEL(); m.m_Filename = newmodel
+            fp.Models().push_back(m)
         fp.SetReference(ref); fp.SetValue(c['value'])
         fp.SetPath(pcbnew.KIID_PATH(c['sheet'] + c['uuid']))
         fp.SetSheetname(c['sheetname']);
