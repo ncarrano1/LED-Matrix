@@ -28,7 +28,7 @@ add(['Q1'], 'Transistor_FET:IRF7404', 'AO4407C', 'Package_SO:SOIC-8_3.9x4.9mm_P1
 add(['F1'], 'Device:Polyfuse', '5A PTC', 'Fuse:Fuse_2920_7451Metric', 'C910846', 'BSMD2920-500-16V')
 add(['Y1'], 'Device:Crystal', '8MHz', 'Crystal:Crystal_SMD_5032-2Pin_5.0x3.2mm', 'C115962', 'X50328MSB2GI')
 add(['FB1'], 'Device:FerriteBead', '600R', 'Inductor_SMD:L_0603_1608Metric', 'C1002', 'GZ1608D601TF')
-add(['J1'], 'Connector:Barrel_Jack_Switch', '5V DC IN 5.5x2.0', 'Connector_BarrelJack:BarrelJack_Horizontal', 'C381116', 'DC-005-5A-2.0')
+add(['J1'], 'Connector:Barrel_Jack_Switch', '5V DC IN 5.5x2.0', 'led_matrix_driver:BarrelJack_XKB_DC-005-5A-2.0', 'C381116', 'DC-005-5A-2.0')
 add(['J2'], 'Connector:Screw_Terminal_01x02', 'PANEL 5V OUT', 'TerminalBlock_Phoenix:TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal', 'C8465', 'WJ500V-5.08-2P')
 add(['J3'], LIB + ':HUB75_2x08', 'HUB75', 'Connector_IDC:IDC-Header_2x08_P2.54mm_Vertical', 'C492443', 'BH254V-16P')
 add(['J4'], 'Connector:USB_C_Receptacle_USB2.0_16P', 'USB-C', 'Connector_USB:USB_C_Receptacle_HRO_TYPE-C-31-M-12', 'C165948', 'TYPE-C-31-M-12')

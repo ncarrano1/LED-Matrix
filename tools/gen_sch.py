@@ -70,16 +70,16 @@ def power():
     s.text('Load is under 100 mA; dissipation about 0.2 W.', 149.86, 54.61)
 
     # panel output
-    Y2, G2 = 127.0, 144.78
+    Y2, G2 = 129.54, 147.32
     s.text('PANEL POWER OUTPUT', 25.4, 106.68, 2.0, True)
     s.text('5 V rail to the panel through J2 (screw terminal, 18 A). Wide copper on the PCB.', 25.4, 110.49)
     s.text('USB VBUS is never connected to this rail (see sheet 4).', 25.4, 113.03)
-    j2 = s.sym('J2', 142.24, Y2)
-    s.w((81.28, 121.92), (81.28, Y2), j2.n(1)); s.pwr('+5V', (81.28, 121.92))
+    j2 = s.sym('J2', 142.24, 127.0)
+    s.w((81.28, 124.46), (81.28, Y2), j2.n(2)); s.pwr('+5V', (81.28, 124.46))
     shunt('C2', 91.44, Y2, G2); shunt('C4', 104.14, Y2, G2)
-    s.w(j2.n(2), (132.08, 129.54), (132.08, G2)); s.gnd((132.08, G2))
-    s.sym('TP3', 114.3, 137.16); s.w((114.3, 137.16), (114.3, G2)); s.gnd((114.3, G2))
-    s.flag((121.92, 137.16)); s.w((121.92, 137.16), (121.92, G2)); s.gnd((121.92, G2))
+    s.w(j2.n(1), (132.08, 127.0)); s.gnd((132.08, 127.0), 'L')
+    s.sym('TP3', 114.3, 139.7); s.w((114.3, 139.7), (114.3, G2)); s.gnd((114.3, G2))
+    s.flag((121.92, 139.7)); s.w((121.92, 139.7), (121.92, G2)); s.gnd((121.92, G2))
     return s
 
 
@@ -114,7 +114,7 @@ def mcu():
                              ('PA11', 'USB_DM', 'bidirectional'), ('PA12', 'USB_DP', 'bidirectional')):
         p = u.p(pin)
         s.w(p, (HX, p[1])); s.hl(name, (HX, p[1]), shape, 'R')
-    for pin in ('PA6', 'PA8', 'PA10', 'PA15', 'PC13', 'PC14', 'PC15', 'PB3'):
+    for pin in ('PA6', 'PA8', 'PA10', 'PB10', 'PC13', 'PC14', 'PC15', 'PB9'):
         s.nc(u.p(pin))
     # SWD header
     p1 = s.sym('P1', 223.52, 104.14)
@@ -160,20 +160,20 @@ def mcu():
     s.w(e, (91.44, 99.06)); s.gnd((91.44, 99.06), 'L')
     s.text('BOOT1 low', 76.2, 99.695, 1.27)
     # status LED
-    s.w(u.p('PB9'), (96.52, 116.84))
+    s.w(u.p('PB3'), (104.14, 101.6), (104.14, 116.84), (96.52, 116.84))
     e = s.two('R27', (96.52, 116.84), 'L')
     e = s.two('D2', e, 'L', start='2')
     s.w(e, (76.2, 116.84), (76.2, 119.38)); s.gnd((76.2, 119.38))
     # user button
-    s.w(u.p('PB10'), (101.6, 119.38), (101.6, 132.08), (86.36, 132.08))
-    s.gnd(s.two('C22', (91.44, 132.08), 'D'))
-    e = s.two('SW3', (86.36, 132.08), 'L')
-    s.w(e, (71.12, 132.08), (71.12, 134.62)); s.gnd((71.12, 134.62))
+    s.w(u.p('PA15'), (172.72, 104.14), (172.72, 121.92), (182.88, 121.92))
+    s.gnd(s.two('C22', (177.8, 121.92), 'D'))
+    e = s.two('SW3', (182.88, 121.92), 'R')
+    s.w(e, (198.12, 121.92), (198.12, 124.46)); s.gnd((198.12, 124.46))
     # VCAP
     s.w(u.p('VCAP1'), (121.92, 134.62))
     s.gnd(s.two('C9', (121.92, 134.62), 'D'))
     s.text('PA0-PA5: RGB data, one byte per pixel by TIM1 + DMA2.  PA7: TIM1_CH1N pixel clock.', 25.4, 165.1)
-    s.text('PB0: LAT (TIM3_CH3).  PB1: OE (TIM3_CH4).  PB4-PB8: row address D C B A E.', 25.4, 167.64)
+    s.text('PB0: LAT (TIM3_CH3).  PB1: OE (TIM3_CH4).  PB4-PB8: row address D C B A E.  PB3: status LED.  PA15: user button.', 25.4, 167.64)
     s.text('SW2 held at reset starts the USB DFU bootloader.', 25.4, 170.18)
     return s
 

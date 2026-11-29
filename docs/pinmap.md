@@ -2,7 +2,7 @@
 
 MCU: STM32F411CEU6, UFQFPN-48, LCSC C60420.
 
-Revision 2 (CP2). The HUB75 pins were re-ordered after CP0; section 5 says
+Revision 3 (CP3). The HUB75 pins were re-ordered after CP0; section 5 says
 what changed and why.
 
 How this was checked: every row was compared with ST datasheet DS10314
@@ -50,7 +50,7 @@ datasheet that affect the design:
 | 18 | PB0 | HUB_LAT | GPIO out, or TIM3_CH3 (AF2) | |
 | 19 | PB1 | HUB_OE | TIM3_CH4 (AF2) | 10 k pull-up to +3V3: display off in reset |
 | 20 | PB2 | BOOT1 | strap | 10 k to GND |
-| 21 | PB10 | USER_BTN | GPIO in | Button to GND, internal pull-up, 100 nF |
+| 21 | PB10 | NC | spare (TIM2_CH3, SPI2_SCK) | |
 | 22 | VCAP1 | VCAP | regulator cap | 4.7 uF ceramic to GND |
 | 23 | VSS | GND | supply | |
 | 24 | VDD | +3V3 | supply | |
@@ -67,15 +67,15 @@ datasheet that affect the design:
 | 35 | VSS | GND | supply | |
 | 36 | VDD | +3V3 | supply | |
 | 37 | PA14 | SWCLK | SYS_JTCK-SWCLK (AF0) | P1 pin 2 |
-| 38 | PA15 | NC | spare (USART1_TX, AF7) | |
-| 39 | PB3 | NC | spare (SWO, or USART1_RX, AF7) | |
+| 38 | PA15 | USER_BTN | GPIO in | Button to GND, 100 nF. PA15 has a pull-up from reset (JTDI) |
+| 39 | PB3 | STATUS_LED | GPIO out or TIM2_CH2 (AF1) | LED to GND through 1 k, active high |
 | 40 | PB4 | HUB_D | GPIO out | Row address bit 3 |
 | 41 | PB5 | HUB_C | GPIO out | Row address bit 2 |
 | 42 | PB6 | HUB_B | GPIO out | Row address bit 1 |
 | 43 | PB7 | HUB_A | GPIO out | Row address bit 0 |
 | 44 | BOOT0 | BOOT0 | strap | 10 k to GND, button to +3V3 |
 | 45 | PB8 | HUB_E | GPIO out | Row address bit 4 |
-| 46 | PB9 | STATUS_LED | GPIO out or TIM4_CH4 (AF2) | LED to GND through 1 k, active high |
+| 46 | PB9 | NC | spare (TIM4_CH4) | |
 | 47 | VSS | GND | supply | |
 | 48 | VDD | +3V3 | supply | |
 | 49 | EP | GND | exposed pad | |
@@ -136,10 +136,8 @@ The signals are listed in the order they run across the PCB.
 | SPI flash | PB12 to PB15 (SPI2) |
 | Crystal | PH0, PH1 |
 | Boot straps | BOOT0, PB2 |
-| Spare | PA6, PA8, PA10, PA15, PB3, PC13, PC14, PC15 |
+| Spare | PA6, PA8, PA10, PB9, PB10, PC13, PC14, PC15 |
 
-PA15 and PB3 form USART1 TX/RX and could go to test pads for a debug
-console. Not in the spec, so not included unless asked.
 
 ## 5. Changes since the CP0 pin map
 
@@ -160,3 +158,10 @@ end. The CP0 order would have needed five or more signals to hop to the
 bottom layer. Every CP0 rule still holds: RGB on consecutive bits of one
 port, CLK and OE on timer channels, USB, SWD, SPI and crystal pins
 untouched.
+
+### Changed at CP3 (placement)
+
+| Signal | CP2 | Now | Why |
+|---|---|---|---|
+| Status LED | PB9 | PB3 (TIM2_CH2) | PB9 sits between the two HUB75 trace bundles; PB3 faces the south edge where the LED is |
+| User button | PB10 | PA15 | Same reason: PA15 faces the south edge where the buttons are |
