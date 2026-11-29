@@ -5,7 +5,7 @@ RGB-Matrix-P2-64x64) and shows photos uploaded over USB. Fully assembled by
 JLCPCB; no hand soldering. Firmware is out of scope, but the pin map must
 support it (see [pinmap.md](pinmap.md)).
 
-Status: CP0 (plan). Items marked **OPEN** need a decision before CP1.
+Status: CP0 approved.
 
 ## 1. Target panel (from Waveshare documentation, read 2026-11-28)
 
@@ -80,7 +80,9 @@ Verification against Waveshare's "HUB75 INPUT" drawing
   the low byte of port A, which is reserved for the RGB data bus.
 - **BOOT1 (PB2)** tied low through 10 k so BOOT0 alone selects the system
   bootloader.
-- **VBUS sense** through a resistor divider to PA9, about 3.0 V at 5 V VBUS.
+- **VBUS sense** through a 10 k / 15 k divider to PA9, about 3.0 V at 5 V
+  VBUS, read as a plain GPIO. The MCU's own VBUS sensing block is not used
+  because it loads the pin with about 200 uA.
 - **No 32 kHz crystal.** Not needed; PC14 and PC15 stay unused.
 
 ## 4. JLCPCB rules
@@ -108,21 +110,14 @@ Verification against Waveshare's "HUB75 INPUT" drawing
 | Tool | State |
 |---|---|
 | KiCad 10.0.6 | Installed. `kicad-cli` is not on PATH; used by full path `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli`. |
-| KiCad MCP server | Working (SWIG backend, no live link to the KiCad GUI). It currently has `vocal_mic` loaded with unsaved in-memory changes. |
+| KiCad MCP server | Working (SWIG backend, no live link to the KiCad GUI). |
 | JLCPCB parts data | Local snapshot, 598,391 in-stock parts. No live API credentials, so stock figures are from the snapshot and will be re-checked on jlcpcb.com at CP1. |
 | git 2.54 | Working. |
 
-## 7. Open items
+## 7. Resolved at CP0 review (2026-11-28)
 
-1. **OPEN: 5 V input connector.** The spec asks for 4 A or more. Common
-   5.5 x 2.1 mm barrel jacks are rated 2 to 3 A. Options: (a) screw terminal,
-   same part as the panel output; (b) a barrel jack rated 5 A if one is in
-   stock at JLCPCB.
-2. **OPEN: fuse type.** A one-time SMD fuse needs soldering to replace. A
-   resettable PTC (about 5 A hold) needs none but trips slowly and adds
-   roughly 50 to 100 mV drop.
-3. **Not verified:** ST's datasheet PDF could not be fetched (st.com refused
-   the connection). Pin functions were checked against KiCad's
-   STM32F411CEUx symbol, which is generated from ST's pin data. The AF
-   numbers in pinmap.md are from memory of DS10314 Table 9 and are marked
-   as such.
+1. **5 V input connector:** barrel jack if one rated 4 A or more is in stock
+   at JLCPCB; otherwise stop and report.
+2. **Fuse:** resettable PTC, about 5 A hold. Approved.
+3. **Datasheet check:** pin map compared with DS10314 Rev 8, Tables 8 and 9.
+   No disagreements. Details in pinmap.md.

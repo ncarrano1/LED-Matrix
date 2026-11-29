@@ -2,12 +2,24 @@
 
 MCU: STM32F411CEU6, UFQFPN-48, LCSC C60420.
 
-How this was checked: pin numbers and the available functions on each pin
-were read from KiCad's `MCU_ST_STM32F4:STM32F411CEUx` symbol, which is
-generated from ST's pin database. Every function used below appears on that
-pin in the symbol. The AF numbers (AF1, AF2 ...) are from memory of
-DS10314 Table 9; the datasheet PDF could not be fetched from st.com, so
-treat the AF numbers as unverified until they are read from the document.
+How this was checked: every row was compared with ST datasheet DS10314
+Rev 8. Pin numbers and I/O structures are from Table 8 (pin definitions,
+UFQFPN48 column) and alternate-function numbers are from Table 9. KiCad's
+`MCU_ST_STM32F4:STM32F411CEUx` symbol agrees with both. No disagreements
+were found. Points from the datasheet that affect the design:
+
+- All used pins are FT (5 V tolerant) except PA0 and PB5, which are TC
+  (3.6 V). Both only ever see 3.3 V logic here.
+- FT and TC pins are rated to VDD + 4.0 V (Table 11), so no pin may see 5 V
+  while VDD is at 0 V. This is why the OE pull-up goes to 3.3 V and VBUS is
+  divided down.
+- PC13 to PC15 can only sink 3 mA and must not source an LED (Table 8,
+  note 2). They are left unused.
+- VCAP_1 needs 4.7 uF with ESR below 1 ohm (Table 16).
+- HSE range is 4 to 26 MHz (Table 37); 8 MHz is used.
+- When the OTG VBUS sensing block is enabled, PA9 draws about 200 uA
+  (section 6.3.20 note). That would upset a resistor divider, so firmware
+  must leave the sensing block disabled and read PA9 as a plain GPIO input.
 
 ## 1. Full pin assignment
 
@@ -34,7 +46,7 @@ treat the AF numbers as unverified until they are read from the document.
 | 19 | PB1 | NC | spare (TIM3_CH4) | |
 | 20 | PB2 | BOOT1 | strap | 10 k to GND |
 | 21 | PB10 | USER_BTN | GPIO in | Button to GND, internal pull-up |
-| 22 | VCAP1 | VCAP | regulator cap | Capacitor to GND, value per datasheet |
+| 22 | VCAP1 | VCAP | regulator cap | 4.7 uF ceramic to GND |
 | 23 | VSS | GND | supply | |
 | 24 | VDD | +3V3 | supply | |
 | 25 | PB12 | FLASH_CS | GPIO out (SPI2_NSS available) | 10 k pull-up |
@@ -42,7 +54,7 @@ treat the AF numbers as unverified until they are read from the document.
 | 27 | PB14 | FLASH_MISO | SPI2_MISO (AF5) | |
 | 28 | PB15 | FLASH_MOSI | SPI2_MOSI (AF5) | |
 | 29 | PA8 | HUB_CLK | TIM1_CH1 (AF1) | Pixel clock |
-| 30 | PA9 | VBUS_SENSE | GPIO in or OTG_FS_VBUS | From VBUS through a divider |
+| 30 | PA9 | VBUS_SENSE | GPIO in (not OTG_FS_VBUS) | VBUS through a 10 k / 15 k divider, about 3.0 V. OTG VBUS sensing block stays disabled |
 | 31 | PA10 | NC | spare (USB_OTG_FS_ID, TIM1_CH3) | |
 | 32 | PA11 | USB_DM | USB_OTG_FS_DM (AF10) | |
 | 33 | PA12 | USB_DP | USB_OTG_FS_DP (AF10) | |
