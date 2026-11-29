@@ -40,7 +40,7 @@ page shows 0.
 | TP1, TP2, TP3 | 3 | Test pad (5 V, 3.3 V, GND) | bare 2 mm pad | none | not a part | - | - |
 | H1 to H4 | 4 | M3 mounting hole | 3.2 mm hole | none | not a part | - | - |
 
-72 placed components, 30 BOM lines: 19 basic, 11 extended.
+71 placed components, 30 BOM lines: 19 basic, 11 extended.
 Parts cost is about 11.63 USD per board.
 
 ## Where each passive goes
