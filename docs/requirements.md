@@ -5,7 +5,7 @@ RGB-Matrix-P2-64x64) and shows photos uploaded over USB. Fully assembled by
 JLCPCB; no hand soldering. Firmware is out of scope, but the pin map must
 support it (see [pinmap.md](pinmap.md)).
 
-Status: CP2 (schematic). CP0 and CP1 approved.
+Status: CP5 (fabrication files). CP0 to CP4 approved.
 
 ## 1. Target panel (from Waveshare documentation, read 2026-11-28)
 
