@@ -11,8 +11,8 @@ Everything that carries panel current sits in one strip along the north
 edge, left to right in the order the current flows:
 
 J1 (jack, opening on the north edge) -> F1 (PTC) -> Q1 (reverse-polarity
-MOSFET) -> C1 -> C2 (bulk) -> J2 (panel screw terminal, wire entry on the
-north edge).
+MOSFET) -> C1 -> C2 (bulk) -> J2 (panel power header, JST VH 4-pin, top entry,
+latch side toward the north edge).
 
 - The 5 V rail will be one copper pour about 5 mm wide along y = 1 to 6 mm,
   from Q1 to J2. The path from jack to terminal is about 60 mm.

@@ -2,7 +2,7 @@
 corner (x to the right, y down). Rotation in degrees, counter-clockwise.
 
 Floor plan
-  north edge : J1 jack -> F1 fuse -> Q1 -> C1, C2 bulk -> J2 panel power (5 V strip)
+  north edge : J1 jack -> F1 fuse -> Q1 -> C1, C2 bulk -> J2 panel power header (5 V strip)
   east edge  : J3 HUB75 header, with R1-R14 and the two level shifters beside it
   centre     : U1 MCU (rotated 180), crystal and analogue supply parts to its east
   west       : J4 USB-C on the edge, U6 ESD, U2 flash, U5 regulator
@@ -17,7 +17,7 @@ PLACE = {
     # 5 V input strip
     'J1': (17, 13.5, 270), 'F1': (28.5, 8.5, 0), 'Q1': (39, 8, 180), 'R22': (41.5, 3.4, 90),
     'C1': (49.5, 7.5, 270), 'C2': (60.5, 7.5, 270), 'C3': (44.0, 10.6, 270), 'C23': (55.0, 6.6, 270),
-    'C4': (66.2, 8.2, 270), 'J2': (76.08, 5.5, 180), 'R26': (78.5, 13.0, 0), 'D1': (82.2, 13.0, 180),
+    'C4': (66.3, 12.1, 270), 'J2': (68.0, 5.0, 0), 'R26': (78.5, 13.0, 0), 'D1': (82.2, 13.0, 180),
     # 3.3 V regulator
     'U5': (30, 18.5, 270), 'C5': (24.3, 15.4, 180), 'C8': (23.4, 21.6, 180),
     # MCU and its close parts

@@ -251,13 +251,14 @@ def prep():
     # spine: from the 5 V rail down to U4, under U4 to U3, under U3 to the 5 V test pad
     xs = (r.pad('U4', 1)[0] + r.pad('U4', 20)[0]) / 2
     y4 = r.pad('C19', 1)[1]; y3 = r.pad('C20', 1)[1]
-    r.track('+5V', [(68.2, 7.0), (68.2, 12.2), (xs, 13.9), (xs, y4)])
+    c4 = r.pad('C4', 1)
+    r.track('+5V', [(c4[0], 7.2), c4, (67.7, c4[1]), (67.7, y4)])
     r.track('+5V', [(xs, r.pad('U4', 1)[1] - 0.8), (xs, y3)])
     tp = r.pad('TP1', 1)
     r.track('+5V', [(xs, r.pad('U3', 1)[1] - 0.8), (xs, 36.5), (xs, 50.0), tp])
     # power LED feed
     r26 = r.pad('R26', 1)
-    r.track('+5V', [(68.2, 12.2), (r26[0], 12.2), r26])
+    r.track('+5V', [(67.7, 12.2), (r26[0], 12.2), r26])
     # regulator feed from the rail
     vi = r.pad('U5', 3); c5 = r.pad('C5', 1)
     r.track('+5V', [(42.6, 10.2), (42.6, 12.4), (42.2, 12.8), (vi[0], 12.8), vi])
@@ -469,11 +470,10 @@ def silk(r):
         b.Add(t)
     text('LED MATRIX DRIVER', 10.6, 20.0, 1.4)
     text('HUB75 64x64   rev 0.1', 10.6, 22.4, 1.0)
-    text('JLCJLCJLCJLC', 10.6, 24.6, 0.8)
     text('5V IN', 5.6, 10.6, 1.0); text('4A  + CENTRE', 5.6, 12.4, 0.8)
     text('PANEL 5V OUT', 57.6, 13.6, 0.9)
-    j2a, j2b = r.pad('J2', 2), r.pad('J2', 1)
-    text('+5V', j2a[0], 11.95, 0.9); text('GND', j2b[0] - 0.3, 11.95, 0.9)
+    j2 = [r.pad('J2', n) for n in (1, 2, 3, 4)]
+    text('+5V', (j2[0][0] + j2[1][0]) / 2 + 0.6, 11.2, 0.9); text('GND', (j2[2][0] + j2[3][0]) / 2 - 1.8, 11.2, 0.8)
     text('PWR', r.pad('D1', 1)[0] + 0.9, 11.4, 0.8)
     text('HUB75', 84.8, 46.7, 1.2)
     text('USB', 4.7, 46.5, 1.0)

@@ -10,7 +10,7 @@ for comparison; the board uses KiCad's footprints.
 | Ref | LCSC | KiCad footprint | Result |
 |---|---|---|---|
 | J1 | C381116 | Project copy of `BarrelJack_Horizontal` | Pad positions identical (pins 6.0 mm apart on the axis, side pin 4.7 mm off). JLCPCB's slots are longer (3.5 and 3.3 mm against KiCad's 3.0), so the project copy uses the longer slots. Body 14.0 x 9.0 mm, opening 13.6 mm in front of pin 1: matches. |
-| J2 | C8465 | `TerminalBlock_Phoenix_MKDS-1,5-2-5.08` | 5.08 mm pitch and 1.3 mm drill match. Body 10.8 x 10.2 mm against 10.2 x 9.8: within the courtyard. |
+| J2 | C160317 | `JST_VH_B4P-VH_1x04_P3.96mm_Vertical` | KiCad footprint drawn for this exact JST part (3.96 mm pitch, 1.7 mm holes). Not compared pad by pad. |
 | J3 | C492443 | `IDC-Header_2x08_P2.54mm_Vertical` | Pin grid and odd/even arrangement match. JLCPCB drills 1.1 mm, KiCad 1.0 mm for a 0.64 mm square pin: acceptable. Body 28.5 x 9.0 mm fits the 29.1 x 10.0 courtyard. |
 | P1 | C2935458 | `PinHeader_2x05_P1.27mm_Vertical_SMD` | Same pin arrangement. Pads overlap JLCPCB's (2.4 mm long at 1.95 mm against 2.8 mm long at 1.85 mm). |
 | F1 | C910846 | `Fuse_2920_7451Metric` | Pads within 0.1 mm. |

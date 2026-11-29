@@ -17,7 +17,7 @@ page shows 0.
 | Y1 | 1 | 8 MHz crystal, 20 pF, X50328MSB2GI | SMD5032-2P | C115962 | Basic | 523,690 | 0.2428 |
 | FB1 | 1 | Ferrite 600 ohm, GZ1608D601TF | 0603 | C1002 | Basic | 1,232,954 | 0.0106 |
 | J1 | 1 | DC jack 5.5 x 2.0 mm, 5 A, DC-005-5A-2.0 | THT right angle | C381116 | Extended | 10,847 | 0.2274 |
-| J2 | 1 | Screw terminal 2P 5.08 mm, 18 A, WJ500V-5.08-2P | THT | C8465 | Extended | 228,898 | 0.1283 |
+| J2 | 1 | JST VH header 4P 3.96 mm, 10 A per pin, B4P-VH(LF)(SN) | THT vertical | C160317 | Extended | 15,037 | 0.1229 |
 | J3 | 1 | Box header 2x8 2.54 mm, BH254V-16P | THT vertical | C492443 | Extended | 182,666 | 0.1508 |
 | J4 | 1 | USB-C 16-pin, TYPE-C-31-M-12 | SMD | C165948 | Extended | 390,860 | 0.1874 |
 | P1 | 1 | Pin header 2x5 1.27 mm, PZ127VS-12-10-H10-A38 | SMD vertical | C2935458 | Extended | 71,689 | 0.1554 |
@@ -71,7 +71,7 @@ Parts cost is about 11.63 USD per board.
 | BSMD2920-500-16V | C910846 | Resettable fuse. No PTC fuse is basic. |
 | VZH471M1CTR-0810 | C164069 | Bulk capacitance. No aluminium electrolytic is basic. The cheaper 6.3 mm part (C2977552) is "Standard PCBA only". |
 | DC-005-5A-2.0 | C381116 | Barrel jack rated 5 A. No connector is basic. |
-| WJ500V-5.08-2P | C8465 | Panel power screw terminal, 18 A. |
+| B4P-VH(LF)(SN) | C160317 | Panel power header. Same connector family as the panel's own 4-pin power input. Replaced the screw terminal at the CP4 review. |
 | BH254V-16P | C492443 | Shrouded HUB75 header. |
 | PZ127VS-12-10-H10-A38 | C2935458 | SWD header, 1.27 mm. |
 

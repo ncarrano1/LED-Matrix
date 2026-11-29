@@ -72,12 +72,15 @@ def power():
     # panel output
     Y2, G2 = 129.54, 147.32
     s.text('PANEL POWER OUTPUT', 25.4, 106.68, 2.0, True)
-    s.text('5 V rail to the panel through J2 (screw terminal, 18 A). Wide copper on the PCB.', 25.4, 110.49)
+    s.text('5 V rail to the panel through J2 (JST VH 3.96 mm, 4 pin, 10 A per pin). Wide copper on the PCB.', 25.4, 110.49)
     s.text('USB VBUS is never connected to this rail (see sheet 4).', 25.4, 113.03)
-    j2 = s.sym('J2', 142.24, 127.0)
+    s.text('J2 pins 1, 2 = +5V and 3, 4 = GND: same order as the panel header (GND GND 5V 5V seen from its other end).', 25.4, 115.57)
+    j2 = s.sym('J2', 142.24, 129.54)
     s.w((81.28, 124.46), (81.28, Y2), j2.n(2)); s.pwr('+5V', (81.28, 124.46))
+    s.w(j2.n(1), (134.62, 127.0), (134.62, Y2))
     shunt('C2', 91.44, Y2, G2); shunt('C4', 104.14, Y2, G2)
-    s.w(j2.n(1), (132.08, 127.0)); s.gnd((132.08, 127.0), 'L')
+    s.w(j2.n(3), (134.62, 132.08), (134.62, 134.62), j2.n(4))
+    s.w((134.62, 134.62), (134.62, G2)); s.gnd((134.62, G2))
     s.sym('TP3', 114.3, 139.7); s.w((114.3, 139.7), (114.3, G2)); s.gnd((114.3, G2))
     s.flag((121.92, 139.7)); s.w((121.92, 139.7), (121.92, G2)); s.gnd((121.92, G2))
     return s

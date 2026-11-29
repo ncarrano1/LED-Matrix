@@ -62,7 +62,7 @@ Verification against Waveshare's "HUB75 INPUT" drawing
 | Level shifting | 2x 74AHCT245 on 5 V. DIR tied for A to B, /OE tied low. All 14 signals buffered (the original spec said 13; with E there are 14), 33 ohm series resistor on each output. Unused buffer inputs tied to GND. |
 | OE default | 10 k pull-up to 3.3 V on the MCU side of the OE buffer. With the MCU in reset (pins floating) the panel sees OE high, so the display is off. |
 | Power in | 5 V DC, 4 A or more, fuse, reverse-polarity protection (P-channel MOSFET, low drop), bulk capacitance. |
-| Panel power out | 2-way screw terminal, 5 A or more, fed from the 5 V rail through wide copper. |
+| Panel power out | JST VH 3.96 mm 4-pin header (10 A per pin), pins 1 and 2 = +5 V, pins 3 and 4 = GND, fed from the 5 V rail through wide copper. Changed from a screw terminal at the CP4 review. |
 | 3.3 V | LDO from the 5 V rail. Feeds the MCU and flash only. |
 | SWD header P1 | 2x5, 1.27 mm. 1 NRST, 2 SWCLK, 3 NC, 4 SWDIO, 5 GND, 6 GND, 7 3.3V, 8 3.3V, 9 NC, 10 NC. Pin 1 marked on silkscreen. This is NOT the ARM Cortex-10 pinout; it follows the existing cable. |
 | Controls | Reset button, BOOT0 button (USB DFU), one user button. |

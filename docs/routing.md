@@ -8,9 +8,10 @@ Result: 0 DRC violations (errors and warnings), 0 unrouted connections,
 
 ## 5 V path
 
-Jack J1 -> F1 -> Q1 -> rail -> J2, all in copper pours on the top layer with
+Jack J1 -> F1 -> Q1 -> rail -> J2 (JST VH header), all in copper pours on the top layer with
 solid pad connections. Ground returns through the bottom plane between the
-through-hole ground pins of J1 and J2.
+through-hole ground pins of J1 and J2. J2 carries the current on two pins
+each way (pins 1, 2 = +5 V in the pour; pins 3, 4 = GND in the plane).
 
 | Section | Copper | Narrowest width |
 |---|---|---|
@@ -109,3 +110,14 @@ Board rules are set a little above JLCPCB's published 2-layer limits:
 ring, 0.5 mm hole to hole, 0.3 mm copper to edge. The design itself uses
 0.2 mm tracks and 0.2 mm clearance throughout. The limits are from memory
 of JLCPCB's capability page; the page could not be read in full today.
+
+## Changes at the CP4 review
+
+- J2 is now a JST VH 3.96 mm 4-pin header instead of a screw terminal.
+  C4 moved from beside the old terminal to just below the new header.
+- The `JLCJLCJLCJLC` order-number marker was removed from the silkscreen.
+- Pin order of J2: Waveshare's drawing of the panel shows its power header
+  as GND, GND, 5V, 5V. J2 uses +5V, +5V, GND, GND from pin 1, which is the
+  same order seen from the other end of a straight cable. Which end of the
+  panel's header is pin 1, relative to its latch, was read from a small
+  drawing and is not confirmed. The silkscreen marks +5V and GND at J2.
