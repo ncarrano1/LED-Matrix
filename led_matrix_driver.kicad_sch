@@ -1,13 +1,1318 @@
-(kicad_sch (version 20260101) (generator "eeschema") (generator_version "10.0")
-
-  (uuid 47556f49-8ab5-472d-82d8-e36c768cbc67)
-
-  (paper "A4")
-
-  (lib_symbols
-  )
-
-  (sheet_instances
-    (path "/" (page "1"))
-  )
+(kicad_sch
+	(version 20260101)
+	(generator "eeschema")
+	(generator_version "10.0")
+	(uuid "fe0244fa-2de5-58f6-ae20-051982e36046")
+	(paper "A4")
+	(title_block
+		(title "led_matrix_driver: top level")
+		(date "2026-11-28")
+		(rev "0.1")
+		(comment 1 "led_matrix_driver: STM32F411 HUB75 64x64 LED panel driver")
+	)
+	(lib_symbols
+		(symbol "Mechanical:MountingHole"
+			(pin_names
+				(offset 1.016)
+			)
+			(exclude_from_sim no)
+			(in_bom no)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "H"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "MountingHole"
+				(at 0 3.175 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Mounting Hole without connection"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "mounting hole"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "MountingHole*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "MountingHole_0_1"
+				(circle
+					(center 0 0)
+					(radius 1.27)
+					(stroke
+						(width 1.27)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
+	)
+	(wire
+		(pts
+			(xy 170.18 68.58)
+			(xy 208.28 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6667e327-f145-5432-82a2-ea95802a88cc")
+	)
+	(wire
+		(pts
+			(xy 170.18 71.12)
+			(xy 208.28 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0abd2061-c9db-5246-a532-a26a3b715232")
+	)
+	(wire
+		(pts
+			(xy 170.18 73.66)
+			(xy 208.28 73.66)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6cd0f4d5-efa3-5eae-b7af-f5468de91538")
+	)
+	(wire
+		(pts
+			(xy 170.18 76.2)
+			(xy 208.28 76.2)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c93a6cc7-85f6-5179-92b7-145428d8a612")
+	)
+	(wire
+		(pts
+			(xy 170.18 78.74)
+			(xy 208.28 78.74)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7d354f1d-164f-519f-b7d3-69aefa3448ae")
+	)
+	(wire
+		(pts
+			(xy 170.18 81.28)
+			(xy 208.28 81.28)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bef5823d-1c29-54fe-b556-979a85b5615d")
+	)
+	(wire
+		(pts
+			(xy 170.18 83.82)
+			(xy 208.28 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0da4be40-ae82-5091-8faa-ee60b36583ac")
+	)
+	(wire
+		(pts
+			(xy 170.18 86.36)
+			(xy 208.28 86.36)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1b4bbfaf-c7a4-5597-8c5c-745adbdef21e")
+	)
+	(wire
+		(pts
+			(xy 170.18 88.9)
+			(xy 208.28 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ed834fa5-7af9-56ed-9d89-d8a8c28c53d1")
+	)
+	(wire
+		(pts
+			(xy 170.18 91.44)
+			(xy 208.28 91.44)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0f6e2e04-68d0-55ac-a463-a2b2f664ef45")
+	)
+	(wire
+		(pts
+			(xy 170.18 93.98)
+			(xy 208.28 93.98)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8e37392f-b3d4-5298-8635-3689529bfe30")
+	)
+	(wire
+		(pts
+			(xy 170.18 96.52)
+			(xy 208.28 96.52)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "09fe3acb-105e-537e-b5bb-ff0a96f227b4")
+	)
+	(wire
+		(pts
+			(xy 170.18 99.06)
+			(xy 208.28 99.06)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1a0d2eba-be4f-592c-94e4-8d27257638d1")
+	)
+	(wire
+		(pts
+			(xy 170.18 101.6)
+			(xy 208.28 101.6)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "765073cb-278e-5465-84f6-d80553cf23af")
+	)
+	(wire
+		(pts
+			(xy 81.28 68.58)
+			(xy 119.38 68.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e0deff1a-2035-5c12-82b5-c9250d90f157")
+	)
+	(wire
+		(pts
+			(xy 81.28 71.12)
+			(xy 119.38 71.12)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "65ce5a0c-9e30-5a9d-b31e-934302cabe6a")
+	)
+	(wire
+		(pts
+			(xy 81.28 73.66)
+			(xy 119.38 73.66)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b4cfea50-5c74-5018-ac99-c3cf9e463fa1")
+	)
+	(wire
+		(pts
+			(xy 81.28 76.2)
+			(xy 119.38 76.2)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "df597326-0ded-5a47-a992-a88fb0f74f20")
+	)
+	(wire
+		(pts
+			(xy 81.28 78.74)
+			(xy 119.38 78.74)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "04f15065-d271-5715-a426-d61704b7c0b1")
+	)
+	(wire
+		(pts
+			(xy 81.28 81.28)
+			(xy 119.38 81.28)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b1dcbb30-3f44-5f80-b7b5-12299cc5e4f3")
+	)
+	(wire
+		(pts
+			(xy 81.28 83.82)
+			(xy 119.38 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "65c27643-4556-537a-9ae1-aba7a8ccc700")
+	)
+	(text "led_matrix_driver"
+		(exclude_from_sim no)
+		(at 25.4 27.94 0)
+		(effects
+			(font
+				(size 4 4)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "07abe5f8-e5e1-564e-84d1-4b0d87bc903d")
+	)
+	(text "STM32F411 driver for one 64x64 P2 HUB75 RGB LED panel. Photos are uploaded over USB and kept in SPI flash."
+		(exclude_from_sim no)
+		(at 25.4 34.29 0)
+		(effects
+			(font
+				(size 1.5 1.5)
+			)
+			(justify left bottom)
+		)
+		(uuid "5ba1a1e8-28d8-5af2-852a-007733caae8b")
+	)
+	(text "Power is distributed by the +5V, +3V3 and GND symbols on every sheet."
+		(exclude_from_sim no)
+		(at 25.4 38.1 0)
+		(effects
+			(font
+				(size 1.5 1.5)
+			)
+			(justify left bottom)
+		)
+		(uuid "0af16828-b45a-502d-bfb5-ba0f61876fc3")
+	)
+	(sheet
+		(at 119.38 60.96)
+		(size 50.8 48.26)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "f7103546-136e-523b-b532-5d0643fb58eb")
+		(property "Sheetname" "MCU"
+			(at 119.38 60.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "mcu.kicad_sch"
+			(at 119.38 109.82 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "HUB_OE" output
+			(at 170.18 68.58 0)
+			(uuid "6fedd513-bf5a-5a79-880c-dc772547f362")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_LAT" output
+			(at 170.18 71.12 0)
+			(uuid "26cb23c7-953e-5b67-944b-bc8f8d8ce387")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_CLK" output
+			(at 170.18 73.66 0)
+			(uuid "a386f4db-313b-567a-9c14-6c1e8a97652f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_R1" output
+			(at 170.18 76.2 0)
+			(uuid "4213d6fc-60f4-59e5-8cc6-cc97d7fd42c6")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_G1" output
+			(at 170.18 78.74 0)
+			(uuid "2bb4a1fa-a8f1-5eb9-89ef-8c2f309215f5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_B1" output
+			(at 170.18 81.28 0)
+			(uuid "50582142-7a20-501d-87ab-276ea2ecd5a2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_R2" output
+			(at 170.18 83.82 0)
+			(uuid "7eb5b12e-f1d3-5bc4-8732-ae1185255e47")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_G2" output
+			(at 170.18 86.36 0)
+			(uuid "7195e847-66f2-5d08-9e78-346695a176ee")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_B2" output
+			(at 170.18 88.9 0)
+			(uuid "91918e09-22db-5bfa-827d-5bda6edeb8c4")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_E" output
+			(at 170.18 91.44 0)
+			(uuid "636a048b-d609-5ee5-8f1c-372df31b01b2")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_A" output
+			(at 170.18 93.98 0)
+			(uuid "98279317-6faa-513f-ae2c-f60d1e4c3f3d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_B" output
+			(at 170.18 96.52 0)
+			(uuid "8e4b9b8d-7069-5eb6-9229-6663e5a2a47a")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_C" output
+			(at 170.18 99.06 0)
+			(uuid "210e7d86-e617-599f-af11-28aaffa365ab")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "HUB_D" output
+			(at 170.18 101.6 0)
+			(uuid "78b47cb8-ea04-5165-a970-ae942a98103c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "USB_DP" bidirectional
+			(at 119.38 68.58 180)
+			(uuid "a714a403-3eef-50d7-9b2d-02b44b03f004")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "USB_DM" bidirectional
+			(at 119.38 71.12 180)
+			(uuid "12b52a00-f940-55fc-9ee4-81e21d311b16")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "VBUS_SENSE" input
+			(at 119.38 73.66 180)
+			(uuid "5cd0ea51-ebcc-5edc-97c6-29a61b7cdac3")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "FLASH_CS" output
+			(at 119.38 76.2 180)
+			(uuid "21453c90-9eed-5c3a-974e-b4e102db27cf")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "FLASH_SCK" output
+			(at 119.38 78.74 180)
+			(uuid "8053118e-f716-519e-88dc-defaa374a9be")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "FLASH_MOSI" output
+			(at 119.38 81.28 180)
+			(uuid "4be604ff-4601-5b43-b3ac-9428a8fdc9bc")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "FLASH_MISO" input
+			(at 119.38 83.82 180)
+			(uuid "dd354229-c354-5fbf-9ce9-526262144c7c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(page "3")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 208.28 60.96)
+		(size 45.72 48.26)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "2e67dd67-4566-5c8f-b47c-66b4483cd74d")
+		(property "Sheetname" "HUB75 Interface"
+			(at 208.28 60.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "hub75.kicad_sch"
+			(at 208.28 109.82 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "HUB_OE" input
+			(at 208.28 68.58 180)
+			(uuid "97d60775-e616-5c59-8398-96c8a7e97e9f")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_LAT" input
+			(at 208.28 71.12 180)
+			(uuid "e63c463b-828e-5b17-b2c2-a3069d0a6059")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_CLK" input
+			(at 208.28 73.66 180)
+			(uuid "c11d648e-3d7b-5400-97a3-991ae32995ad")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_R1" input
+			(at 208.28 76.2 180)
+			(uuid "e819494c-8435-589a-aaae-cc27edb51518")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_G1" input
+			(at 208.28 78.74 180)
+			(uuid "2788faa1-87ae-5c77-ab48-258bec5b6291")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_B1" input
+			(at 208.28 81.28 180)
+			(uuid "167dc1a0-f591-5329-8cf1-4b6b6d841790")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_R2" input
+			(at 208.28 83.82 180)
+			(uuid "8fddaa49-fcb7-5ef4-8aef-3911b6e24aa1")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_G2" input
+			(at 208.28 86.36 180)
+			(uuid "afab98f8-f0c4-56f5-b8b8-c2add4fd4883")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_B2" input
+			(at 208.28 88.9 180)
+			(uuid "b2cab42f-d871-5df0-a5c8-4a52ca58f135")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_E" input
+			(at 208.28 91.44 180)
+			(uuid "0368b6d7-92d9-582d-88a7-a59d51b25f2c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_A" input
+			(at 208.28 93.98 180)
+			(uuid "a30a035f-0570-5856-9e06-23e65e74b817")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_B" input
+			(at 208.28 96.52 180)
+			(uuid "14941f8f-4529-59d6-8f75-0c02cff36fb5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_C" input
+			(at 208.28 99.06 180)
+			(uuid "5aa7dded-0646-57ac-b417-879ebf00f397")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "HUB_D" input
+			(at 208.28 101.6 180)
+			(uuid "e90d6a2f-144d-5b6a-9817-6c2d9ec28459")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(page "5")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 35.56 60.96)
+		(size 45.72 30.48)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "3630aec8-57a0-5362-9e50-d3c28fc57893")
+		(property "Sheetname" "USB and Flash"
+			(at 35.56 60.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "usb_storage.kicad_sch"
+			(at 35.56 92.04 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(pin "USB_DP" bidirectional
+			(at 81.28 68.58 0)
+			(uuid "b6d96b68-6010-5813-ac29-c6de59449cbf")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "USB_DM" bidirectional
+			(at 81.28 71.12 0)
+			(uuid "8a43761d-6a43-592b-9222-7248f12291a5")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "VBUS_SENSE" output
+			(at 81.28 73.66 0)
+			(uuid "1007ced6-16cf-5574-bf6e-0e95cea8b10d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FLASH_CS" input
+			(at 81.28 76.2 0)
+			(uuid "71d3e678-cb32-5a01-95fc-df844acd760d")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FLASH_SCK" input
+			(at 81.28 78.74 0)
+			(uuid "e1ae1ad0-3d29-59de-8910-2f1cfcef0759")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FLASH_MOSI" input
+			(at 81.28 81.28 0)
+			(uuid "799e9e56-ee05-5fd6-99de-8f5c261a528c")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(pin "FLASH_MISO" output
+			(at 81.28 83.82 0)
+			(uuid "8acb43a8-a1ac-5c6d-a0b1-99afbd1706bb")
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(page "4")
+				)
+			)
+		)
+	)
+	(sheet
+		(at 35.56 119.38)
+		(size 45.72 20.32)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0.0)
+		)
+		(uuid "67da0731-ce66-518d-92a5-beaec4790bb5")
+		(property "Sheetname" "Power"
+			(at 35.56 118.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "power.kicad_sch"
+			(at 35.56 140.3 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(page "2")
+				)
+			)
+		)
+	)
+	(text "5 V jack in, fuse, reverse protection,"
+		(exclude_from_sim no)
+		(at 38.1 127 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "ac62d591-eacc-536a-a2ff-af3e15e2acc9")
+	)
+	(text "3.3 V regulator, panel power out."
+		(exclude_from_sim no)
+		(at 38.1 129.54 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2b275e12-e4cd-5eea-bad9-95530a159121")
+	)
+	(text "MOUNTING HOLES (M3, not plated to a net)"
+		(exclude_from_sim no)
+		(at 119.38 121.92 0)
+		(effects
+			(font
+				(size 1.5 1.5)
+				(bold yes)
+			)
+			(justify left bottom)
+		)
+		(uuid "73c49d1e-8300-552e-ad93-58f22519ba8c")
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 124.46 132.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "b8d21f36-a575-5eed-acf2-73fb53e13531")
+		(property "Reference" "H1"
+			(at 124.46 127 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M3"
+			(at 124.46 128.905 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+			(at 124.46 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 124.46 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 124.46 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" ""
+			(at 124.46 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" ""
+			(at 124.46 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(reference "H1")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 139.7 132.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "98cdf2ec-ac99-51a1-8f17-370a3ceb5a7d")
+		(property "Reference" "H2"
+			(at 139.7 127 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M3"
+			(at 139.7 128.905 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+			(at 139.7 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 139.7 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 139.7 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" ""
+			(at 139.7 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" ""
+			(at 139.7 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(reference "H2")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 154.94 132.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "45b3f851-acf9-53d7-ab2f-8e024ec6e911")
+		(property "Reference" "H3"
+			(at 154.94 127 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M3"
+			(at 154.94 128.905 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+			(at 154.94 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 154.94 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 154.94 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" ""
+			(at 154.94 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" ""
+			(at 154.94 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(reference "H3")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Mechanical:MountingHole")
+		(at 170.18 132.08 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(dnp no)
+		(uuid "f853a684-552d-50b8-91cc-5c7567dd651d")
+		(property "Reference" "H4"
+			(at 170.18 127 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "M3"
+			(at 170.18 128.905 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3"
+			(at 170.18 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Datasheet" ""
+			(at 170.18 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Description" "Mounting Hole without connection"
+			(at 170.18 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" ""
+			(at 170.18 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "MPN" ""
+			(at 170.18 132.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(instances
+			(project "led_matrix_driver"
+				(path "/fe0244fa-2de5-58f6-ae20-051982e36046"
+					(reference "H4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(sheet_instances
+		(path "/"
+			(page "1")
+		)
+	)
 )

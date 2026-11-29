@@ -7,3 +7,5 @@ _autosave-*
 fp-info-cache
 .DS_Store
 *.kicad_sch-bak
+tools/_*
+tools/__pycache__/

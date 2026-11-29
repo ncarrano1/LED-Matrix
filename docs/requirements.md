@@ -5,7 +5,7 @@ RGB-Matrix-P2-64x64) and shows photos uploaded over USB. Fully assembled by
 JLCPCB; no hand soldering. Firmware is out of scope, but the pin map must
 support it (see [pinmap.md](pinmap.md)).
 
-Status: CP0 approved.
+Status: CP2 (schematic). CP0 and CP1 approved.
 
 ## 1. Target panel (from Waveshare documentation, read 2026-11-28)
 
@@ -59,7 +59,7 @@ Verification against Waveshare's "HUB75 INPUT" drawing
 | USB | USB-C receptacle, data only. 5.1 k pull-downs on CC1 and CC2, ESD protection on D+/D-. VBUS goes only to a sense divider (and the ESD part's clamp pin). No path from VBUS to the 5 V rail in either direction. |
 | Storage | W25Q128, SOIC-8 (208 mil), on SPI2. |
 | Panel data | 2x8 shrouded HUB75 header, pinout in section 2. |
-| Level shifting | 2x 74AHCT245 on 5 V. DIR tied for A to B, /OE tied low. All 13 signals buffered, 33 ohm series resistor on each output. Unused buffer inputs tied to GND. |
+| Level shifting | 2x 74AHCT245 on 5 V. DIR tied for A to B, /OE tied low. All 14 signals buffered (the original spec said 13; with E there are 14), 33 ohm series resistor on each output. Unused buffer inputs tied to GND. |
 | OE default | 10 k pull-up to 3.3 V on the MCU side of the OE buffer. With the MCU in reset (pins floating) the panel sees OE high, so the display is off. |
 | Power in | 5 V DC, 4 A or more, fuse, reverse-polarity protection (P-channel MOSFET, low drop), bulk capacitance. |
 | Panel power out | 2-way screw terminal, 5 A or more, fed from the 5 V rail through wide copper. |

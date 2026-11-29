@@ -32,29 +32,31 @@ page shows 0.
 | C11 | 1 | 1 uF 50 V X5R | 0603 | C15849 | Basic | 16,867,487 | 0.0136 |
 | C12 to C23 | 12 | 100 nF 50 V X7R | 0603 | C14663 | Basic | 43,506,678 | 0.0048 |
 | C24, C25 | 2 | 30 pF 50 V C0G | 0603 | C1658 | Basic | 507,357 | 0.0049 |
-| R1 to R13 | 13 | 33 ohm 1% | 0603 | C23140 | Basic | 3,108,714 | 0.0019 |
-| R14 to R21 | 8 | 10 k 1% | 0603 | C25804 | Basic | 38,802,534 | 0.0017 |
-| R22 | 1 | 15 k 1% | 0603 | C22809 | Basic | 2,640,681 | 0.0029 |
-| R23, R24 | 2 | 5.1 k 1% | 0603 | C23186 | Basic | 17,200,359 | 0.0015 |
-| R25, R26 | 2 | 1 k 1% | 0603 | C21190 | Basic | 36,008,092 | 0.0015 |
+| R1 to R14 | 14 | 33 ohm 1% | 0603 | C23140 | Basic | 3,108,714 | 0.0019 |
+| R15 to R22 | 8 | 10 k 1% | 0603 | C25804 | Basic | 38,802,534 | 0.0017 |
+| R23 | 1 | 15 k 1% | 0603 | C22809 | Basic | 2,640,681 | 0.0029 |
+| R24, R25 | 2 | 5.1 k 1% | 0603 | C23186 | Basic | 17,200,359 | 0.0015 |
+| R26, R27 | 2 | 1 k 1% | 0603 | C21190 | Basic | 36,008,092 | 0.0015 |
 | TP1, TP2, TP3 | 3 | Test pad (5 V, 3.3 V, GND) | bare 2 mm pad | none | not a part | - | - |
 | H1 to H4 | 4 | M3 mounting hole | 3.2 mm hole | none | not a part | - | - |
 
-71 placed components, 30 BOM lines: 19 basic, 11 extended.
+72 placed components, 30 BOM lines: 19 basic, 11 extended.
 Parts cost is about 11.63 USD per board.
 
 ## Where each passive goes
 
-- R1 to R13: series resistors on the 13 HUB75 buffer outputs.
-- R14 to R21 (10 k): OE pull-up, BOOT0 pull-down, BOOT1 pull-down, flash CS
-  pull-up, flash WP pull-up, flash HOLD pull-up, VBUS divider top, Q1 gate
-  to GND.
-- R22 (15 k): VBUS divider bottom. R23, R24: CC1 and CC2. R25, R26: LEDs.
+- R1 to R14: series resistors on the 14 HUB75 buffer outputs (the spec
+  said 13; with E there are 14 signals).
+- R15 to R22 (10 k): R15 OE pull-up, R16 BOOT0 pull-down, R17 BOOT1
+  pull-down, R18 flash CS pull-up, R19 flash WP pull-up, R20 flash HOLD
+  pull-up, R21 VBUS divider top, R22 Q1 gate to GND.
+- R23 (15 k): VBUS divider bottom. R24, R25: CC1 and CC2. R26: power LED.
+  R27: status LED.
 - C1, C2, C3, C4: 5 V bulk at the input and the panel output.
-- C5 to C7: LDO input and one at each 74AHCT245. C8: LDO output.
+- C5: LDO input. C6: U4. C7: U3. C8: LDO output.
 - C9: VCAP_1. C10: MCU VDD bulk. C11: VDDA.
-- C12 to C23: MCU VBAT, VDD x3, VDDA, NRST, flash, U3, U4, USB VBUS, user
-  button, panel output.
+- C12 to C15: MCU VBAT and VDD x3. C16: VDDA. C17: NRST. C18: flash.
+  C19: U4. C20: U3. C21: USB VBUS. C22: user button. C23: 5 V rail.
 - C24, C25: crystal load, 2 x (20 pF - about 5 pF stray) = 30 pF.
 
 ## Extended parts and why
@@ -111,4 +113,5 @@ gives the real figure.
   would not save the board from a 12 V adapter, so none is fitted. Barrel
   jacks make it easy to plug in the wrong supply.
 - **Footprints not yet checked against datasheets:** J1, J2, J3, P1, F1,
-  C1/C2. This is done at CP2 before footprints are assigned.
+  C1/C2. Footprints are assigned in the schematic by package family; the
+  pad-by-pad check against each part's datasheet is the first job of CP3.
