@@ -44,17 +44,29 @@ def load_netlist():
 
 def make_local_footprints():
     """Barrel jack with the slot sizes of JLCPCB's own footprint for C381116
-    (source: JLCEDA/EasyEDA Official Library, https://easyeda.com, https://lceda.cn/)."""
+    (source: JLCEDA/EasyEDA Official Library, https://easyeda.com, https://lceda.cn/).
+    KiCad's silkscreen is replaced by two side lines that stay clear of the longer pads
+    and of the board edge."""
+    from sexp import dump, Q
     os.makedirs(LOCAL, exist_ok=True)
-    fp = pcbnew.FootprintLoad(FPDIR + '/Connector_BarrelJack.pretty', 'BarrelJack_Horizontal')
+    t = parse(open(FPDIR + '/Connector_BarrelJack.pretty/BarrelJack_Horizontal.kicad_mod').read())
+    t[1] = Q('BarrelJack_XKB_DC-005-5A-2.0')
     spec = {'1': ((2.2, 4.7), (1.0, 3.5)), '2': ((2.2, 4.5), (1.0, 3.3)), '3': ((4.5, 2.2), (3.3, 1.0))}
-    for p in fp.Pads():
-        size, drill = spec[p.GetNumber()]
-        p.SetSize(pcbnew.F_Cu, VECTOR2I(FromMM(size[0]), FromMM(size[1])))
-        p.SetDrillSize(VECTOR2I(FromMM(drill[0]), FromMM(drill[1])))
-    fp.SetFPID(pcbnew.LIB_ID('led_matrix_driver', 'BarrelJack_XKB_DC-005-5A-2.0'))
-    io = pcbnew.PCB_IO_MGR.FindPlugin(pcbnew.PCB_IO_MGR.KICAD_SEXP)
-    io.FootprintSave(LOCAL, fp)
+    out = []
+    for e in t:
+        if isinstance(e, list) and e and e[0] in ('fp_line', 'fp_rect', 'fp_poly', 'fp_circle', 'fp_arc'):
+            lay = first(e, 'layer')
+            if lay and str(lay[1]) == 'F.SilkS':
+                continue
+        if isinstance(e, list) and e and e[0] == 'pad':
+            size, drill = spec[str(e[1])]
+            first(e, 'size')[1:] = [str(size[0]), str(size[1])]
+            first(e, 'drill')[1:] = ['oval', str(drill[0]), str(drill[1])]
+        out.append(e)
+    for (x1, y1, x2, y2) in ((-12.6, -4.6, 0.6, -4.6), (-12.6, 4.6, -5.8, 4.6)):
+        out.append(['fp_line', ['start', str(x1), str(y1)], ['end', str(x2), str(y2)],
+                    ['stroke', ['width', '0.12'], ['type', 'solid']], ['layer', Q('F.SilkS')]])
+    open(os.path.join(LOCAL, 'BarrelJack_XKB_DC-005-5A-2.0.kicad_mod'), 'w').write(dump(out) + '\n')
     open(os.path.join(PRJ, 'fp-lib-table'), 'w').write(
         '(fp_lib_table\n  (version 7)\n  (lib (name "led_matrix_driver")(type "KiCad")'
         '(uri "${KIPRJMOD}/led_matrix_driver.pretty")(options "")(descr "Project footprints"))\n)\n')
@@ -107,7 +119,7 @@ def place_refs(board):
         if ref.startswith('H'):
             t.SetVisible(False); continue
         l, tp, r, b = court[ref]
-        w = 0.72 * H * len(ref) + 0.2
+        w = 0.85 * H * len(ref) + 0.3
         cx, cy_ = (l + r) / 2, (tp + b) / 2
         g = 0.15 + H / 2
         cands = [(cx, tp - g), (cx, b + g), (l - w / 2 - 0.15, cy_), (r + w / 2 + 0.15, cy_),
@@ -118,7 +130,7 @@ def place_refs(board):
             tb = (x - w / 2, y - H / 2, x + w / 2, y + H / 2)
             if tb[0] < 0.6 or tb[1] < 0.6 or tb[2] > P.BOARD_W - 0.6 or tb[3] > P.BOARD_H - 0.6:
                 continue
-            if any(hit(tb, c, 0.0) for k, c in court.items()) or any(hit(tb, o) for o in taken):
+            if any(hit(tb, c, 0.0) for k, c in court.items()) or any(hit(tb, o, 0.3) for o in taken):
                 continue
             t.SetPosition(pt(x, y)); taken.append(tb); break
         else:
