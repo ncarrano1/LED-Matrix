@@ -216,8 +216,10 @@ def stand():
         assert lam > 0, 'back plate cuts into the panel plate'
         return (p_[0] + lam * B2[0], p_[1] + lam * B2[1])
     q1, q2 = q(102, PAD + PLATE_T), q(114, PAD + PLATE_T)
-    # narrower than the stand: the two upper panel screws (56.85 mm off centre) must stay reachable from the sides
-    LINK_W = 88.0
+    # narrower than the stand: the two upper panel screws (56.85 mm off centre) must stay reachable from the sides,
+    # and the two upper board screws (41 mm off centre) come through the back plate here and need room for a nut
+    LINK_W = 70.0
+    assert LINK_W / 2 + 0.3 + 3.5 + 1.0 <= 41.0, 'top link covers the nuts of the upper board screws'
     out.append(prism('stand_top_link', GREY, (0., LINK_W / 2, 0.), X, Z, (0., -1., 0.), [q1, onplate(q1), onplate(q2), q2], LINK_W))
     return out
 

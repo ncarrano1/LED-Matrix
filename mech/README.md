@@ -43,8 +43,9 @@ The drawing's back-case outline is 127.2 mm square; the front is 127.8 mm.
 - **Back plate**: rises from the rear of the base at 63 degrees and
   carries the driver board on four 6 mm bosses.
 - **Top link**: joins the back plate to the top rail of the panel plate,
-  so the three plates and the base form a closed triangle. It is 88 mm
-  wide, narrower than the rest, to leave the upper screws reachable.
+  so the three plates and the base form a closed triangle. It is 70 mm
+  wide, narrower than the rest, so the upper panel screws stay reachable
+  and the nuts of the upper board screws have room beside it.
 
 ## Hardware
 
@@ -87,7 +88,8 @@ engagement if it does.
 - Checks on the STL: one shell, every edge shared by exactly two
   triangles, no coincident points, 165 x 126 x 109 mm, 235 cm3.
 - If the service asks for units, choose millimetres.
-- Thinnest wall is 2.3 mm (the bosses); everything else is 2.8 mm or more.
+- Wall thickness is measured by `tools/mech_thin.py` (rays shot into the
+  material from every face). JLC3DP's limit is 0.8 mm.
 - For printing at home: lay it on its side, with the panel plate's
   joining rail on the bed. The only bridge is the top link, 9 to 18 mm.
 - It is a solid 4 to 5 mm design and has not been lightened. At 235 cm3
@@ -97,10 +99,14 @@ engagement if it does.
 ## Access to the panel screws
 
 The two upper panel screws sit behind the top link's height, so the link
-is only 88 mm wide and stops 13 mm short of each screw. All four screws
+is only 70 mm wide and stops 22 mm short of each screw. All four screws
 are reached from the open sides of the stand. There is about 18 mm behind
 the upper screws and 38 mm behind the lower ones, enough for an M3 x 12
 and the short arm of a hex key.
+
+The nuts of the two upper board screws sit on the front of the back
+plate, 5 mm to either side of the top link. Hold them with a finger or
+small pliers from the side while tightening the screw from the rear.
 
 ## What is approximate or unverified
 
