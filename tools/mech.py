@@ -148,6 +148,7 @@ PLATE_T = 5.0                                 # panel plate thickness
 PANEL_M3 = [(-56.85, -44.0), (56.85, -44.0), (-56.85, 44.0), (56.85, 44.0)]
 PANEL_PIN = [(-56.0, -29.0), (56.0, -29.0), (-56.0, 29.0), (56.0, 29.0)]   # 3 mm features on the drawing: cleared with 5 mm holes
 STANDOFF = 6.0
+ACCESS_R = 3.5                                # tool passage for the upper panel screws (screw head is 5.5 mm)
 BOARD_W, BOARD_H, PCB_T = 90.0, 60.0, 1.6
 
 t = math.radians(TILT)
@@ -188,7 +189,7 @@ def stand():
     hole = lambda yc, hc, r: circle(hc + PANEL_H / 2 - S_LO, BASE_W / 2 - yc, r)
     # C-shaped: a rail along the bottom and one along the top, joined down the -Y side only.
     # The open +Y side leaves the panel's connectors clear and means nothing bridges when printed on its side.
-    s1, s2, tw = 28 - S_LO, 100 - S_LO, BASE_W - 18
+    s1, s2, tw = 28 - S_LO, 100 - S_LO, BASE_W - 15   # 15 mm joining rail: 3 mm spare beside the panel's connectors whichever way round they are
     outline = [(0, 0), (s1, 0), (s1, tw), (s2, tw), (s2, 0), (S_LEN, 0), (S_LEN, BASE_W), (0, BASE_W)]
     holes = [hole(y, h, 1.7) for y, h in PANEL_M3] + [hole(y, h, 2.5) for y, h in PANEL_PIN if y < 0]
     out.append(prism('stand_panel_plate', GREY, po, U, (0., -1., 0.), Bk, outline, PLATE_T, holes))
@@ -203,6 +204,23 @@ def stand():
     # back plate: carries the driver board
     o = (A[0] - 4 * Dv[0], STAND_W / 2, A[1] - 4 * Dv[2])
     bholes = [circle(4 + BOARD_S0 + by, BOARD_T0 + bx, 1.7) for bx, by in ((4, 4), (86, 4), (4, 56), (86, 56))]
+    # access slots: the upper panel screws sit only 18 mm in front of this plate, too close for a hex key from the
+    # side, so the key (and the screw on its tip) goes straight through the plate along the screw's axis.
+    # The axis meets the plate at a slant, so a 7 mm round passage is a long slot in the plate.
+    dotp = lambda a_, b_: a_[0] * b_[0] + a_[1] * b_[1] + a_[2] * b_[2]
+    pr = add((B0[0], 0., B0[1]), mul(Bk, PAD + PLATE_T))
+    cosang = abs(dotp(Bk, NR)); tanang = math.sqrt(1 - cosang ** 2) / cosang
+    for y, h in PANEL_M3:
+        if h < 0:
+            continue                            # the lower screws have 38 mm behind them
+        c = add(add(pr, mul(U, h + PANEL_H / 2)), (0., y, 0.))
+        lam = (WALL / 2 - dotp(sub(c, o), NR)) / dotp(Bk, NR)
+        hit = sub(add(c, mul(Bk, lam)), o)
+        sc, tc = dotp(hit, Dv), dotp(hit, (0., -1., 0.))
+        ra, rb = ACCESS_R / cosang + WALL / 2 * tanang, ACCESS_R
+        assert ra + 2 < sc < PLATE_L + 4 - ra - 2 and tc - rb >= 2.5 and STAND_W - tc - rb >= 2.5, 'access slot leaves the plate'
+        n = CIRCLE_SEGMENTS
+        bholes.append([(sc + ra * math.cos(2 * math.pi * i / n), tc + rb * math.sin(2 * math.pi * i / n)) for i in range(n)])
     out.append(prism('stand_back_plate', GREY, o, Dv, (0., -1., 0.), NR, [(0, 0), (PLATE_L + 4, 0), (PLATE_L + 4, STAND_W), (0, STAND_W)],
                      WALL, bholes))
     for bx, by in ((4, 4), (86, 4), (4, 56), (86, 56)):

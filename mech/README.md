@@ -51,7 +51,7 @@ The drawing's back-case outline is 127.2 mm square; the front is 127.8 mm.
 
 | Qty | Part | Where |
 |---|---|---|
-| 4 | M3 x 12 socket-head cap screw | Through the panel plate and pads (8 mm) into the panel. Fit them with a 2.5 mm hex key from the open sides of the stand |
+| 4 | M3 x 12 socket-head cap screw | Through the panel plate and pads (8 mm) into the panel. Fit them with a 2.5 mm hex key: lower pair from the open sides, upper pair through the slots in the back plate |
 | 4 | M3 x 16 machine screw and M3 nut | Driver board to the back plate |
 
 The depth of the panel's threaded holes is not dimensioned on the
@@ -98,11 +98,19 @@ engagement if it does.
 
 ## Access to the panel screws
 
-The two upper panel screws sit behind the top link's height, so the link
-is only 70 mm wide and stops 22 mm short of each screw. All four screws
-are reached from the open sides of the stand. There is about 18 mm behind
-the upper screws and 38 mm behind the lower ones, enough for an M3 x 12
-and the short arm of a hex key.
+The top link is only 70 mm wide so it stays clear of the screws. The two
+lower panel screws have 33 mm of clear space behind them and are fitted
+with the short arm of the hex key from the open sides of the stand.
+
+The two upper panel screws have only 18 mm between them and the back
+plate, which is not enough for a hex key. Each has an access slot through
+the back plate, in line with the screw: put the screw on the long arm of
+the key and pass it through the slot from the rear. The slots are just
+outside the driver board's edges, so the board can stay fitted. Unplug
+the USB cable first; its plug sits behind one of the slots.
+
+`tools/mech_audit.py` checks that nothing in the assembly overlaps the
+stand and that every screw has room for its tool or nut.
 
 The nuts of the two upper board screws sit on the front of the back
 plate, 5 mm to either side of the top link. Hold them with a finger or
