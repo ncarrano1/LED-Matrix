@@ -34,6 +34,6 @@
 <rect x="110" y="562" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="185" y="580" class="th">Pin 4, GND</text>
 <rect x="420" y="562" width="150" height="36" rx="6" fill="#F1EFE8" stroke="#5F5E5A" stroke-width="0.8"/><text x="495" y="580" class="th">GND</text>
 <line x1="262" y1="580" x2="416" y2="580" stroke="#888780" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#a)" />
-<text x="340" y="624" class="ts">Both headers viewed with the locking wall at the bottom. Solid = 5 V, dashed = ground.</text>
+<text x="340" y="624" class="ts">Both headers viewed with the locking wall at the top. Solid = 5 V, dashed = ground.</text>
 <text x="340" y="650" class="ts">HUB75 ribbon: 16-way IDC, keyed, pin 1 to pin 1 (the red stripe is pin 1 = R1).</text>
 </svg>

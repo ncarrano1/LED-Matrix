@@ -120,15 +120,20 @@ of JLCPCB's capability page; the page could not be read in full today.
   (wiki file `RGB-Matrix-P2-64x6403.png`):
   - The panel's power header JP1 is labelled GND at one end and +5V at the
     other; the drawing beside it lists GND, GND, 5V, 5V.
-  - In the photo the four pins sit close to one long edge of the header
-    and the locking wall is on the other. A VH header is built that way,
-    which fixes how a plug can go on.
-  - Turned so the locking wall is at the bottom, the panel header reads
+  - Waveshare's diagram draws the header with its locking wall on the
+    left and lists GND, GND, 5V, 5V from top to bottom. In the photo the
+    four pins sit near that same left edge, as they do on a real B4P-VH
+    (pins 2 mm from the wall side, 4.8 mm from the open side).
+  - Turned so the locking wall is at the top, the panel header reads
     5V, 5V, GND, GND from left to right.
-  - J2 on this board, seen the same way (locking wall toward the board
-    centre), reads +5V, +5V, GND, GND from pin 1. KiCad's footprint and
+  - J2 on this board has its locking wall toward the north edge and reads
+    +5V, +5V, GND, GND from pin 1, left to right. KiCad's footprint and
     JLCPCB's footprint for the JST B4P-VH agree on where pin 1 and the
-    wall are.
+    wall are, and JLCPCB's placement preview (2026-12-02) shows the wall
+    on the north side.
+  - An earlier version of this note, and the project's 3D model of J2,
+    had the wall on the wrong side of the pins on both headers. The two
+    slips cancelled, so the conclusion did not change.
   - So a cable wired straight through (position 1 to position 1) connects
     +5V to 5V and GND to GND. The wiring of J2 did not need to change.
   - What this cannot cover is the cable itself: ready-made VH to VH cables

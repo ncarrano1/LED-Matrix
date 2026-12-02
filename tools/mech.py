@@ -274,7 +274,7 @@ def board():
     T = PCB_T
     out = [part('board_pcb', GREEN, 0, BOARD_W, 0, BOARD_H, 0, T),
            part('board_J1_jack', BLACK, 12.5, 21.5, 0, 14.4, T, T + 11),
-           part('board_J2_vh', WHITE, 66.05, 81.83, 0.2, 7.0, T, T + 9.4),
+           part('board_J2_vh', WHITE, 66.05, 81.83, 1.3, 9.8, T, T + 9.4),
            part('board_J3_hub75', BLACK, 80.4, 89.2, 16.9, 44.9, T, T + 9.0),
            part('board_J4_usb', METAL, 0, 7.35, 35.5, 44.5, T, T + 3.26),
            part('board_C1', METAL, 45.4, 53.6, 3.4, 11.6, T, T + 10), part('board_C2', METAL, 56.4, 64.6, 3.4, 11.6, T, T + 10),
@@ -312,8 +312,8 @@ def assembly():
                                          P(34.8, 60.0, 20.0)], Dv, 20.3, 1.0)
     cb.append(box('ribbon_plug_panel', BLACK, P(30.0, 45.5, PANEL_T + 4), Y, U, Bk, 9.6, 29.0, 6.0))
     # panel power: J2 -> same edge -> panel JP1
-    cb.append(box('vh_plug_board', WHITE, Bp(66.5, 0.6, PCB_T + 3.5), Dv, (0., -1., 0.), NR, 6.0, 15.0, 9.0))
-    cb += cable('panel_power_cable', RED, [Bp(74.0, 3.6, 17.0), Bp(74.0, -9.0, 17.0), Bp(113.0, -9.0, 17.0), Bp(113.0, -9.0, -16.0),
+    cb.append(box('vh_plug_board', WHITE, Bp(66.5, 3.0, PCB_T + 3.5), Dv, (0., -1., 0.), NR, 6.8, 15.0, 9.0))
+    cb += cable('panel_power_cable', RED, [Bp(74.0, 6.4, 17.0), Bp(74.0, -9.0, 17.0), Bp(113.0, -9.0, 17.0), Bp(113.0, -9.0, -16.0),
                                            P(75.4, 46.4, 27.0), P(75.4, 46.4, 21.0)], NR, 6.0, 1.6)
     cb.append(box('vh_plug_panel', WHITE, P(71.4, 38.9, PANEL_T + 4), Y, U, Bk, 8.0, 15.0, 7.0))
     # 5 V supply: barrel plug into J1 (pointing down the plate), cable off the back of the base

@@ -20,9 +20,9 @@
   ribbon therefore joins pin 1 to pin 1, R1 to R1, and so on for all 16.
 - **Power cable.** Waveshare's photo of the panel shows JP1 labelled GND at
   one end and +5V at the other, with the pins near one long edge of the
-  header and the locking wall on the other. Seen with the locking wall at
-  the bottom, the panel reads 5V, 5V, GND, GND from the left, and so does
-  J2. A straight-through cable is correct.
+  header, on the side of the locking wall. Seen with the locking wall at
+  the top, the panel reads 5V, 5V, GND, GND from the left, and so does
+  J2 (its wall faces the board's north edge). A straight-through cable is correct.
 - **Current.** J2 and the VH housings are rated 10 A per contact; the
   current is shared by two contacts each way.
 

@@ -123,9 +123,10 @@ def build(outdir):
     # --- J2: JST B4P-VH, origin at pin 1, pins along +x at 3.96 mm.
     # Footprint body: x -1.95..13.83, y -2.0..+4.8 (footprint y is down, so model y = -4.8..+2.0)
     s = Step('JST_B4P-VH')
+    # The locking wall is the strip at footprint y -2.0..-3.7 (model y +2.0..+3.7), 2 mm from the pins; the open
+    # side of the base is the 4.8 mm side. JLCPCB's footprint and 3D model for C160317 show the same.
     s.box(-1.95, 13.83, -4.8, 2.0, 0.0, 3.3, WHITE)             # base
-    s.box(-1.95, 13.83, -4.8, -3.5, 3.3, 9.4, WHITE)            # locking wall on the far side from the pins
-    s.box(-0.75, 12.63, 2.0, 3.7, 0.0, 2.0, WHITE)              # front ledge
+    s.box(-0.75, 12.63, 2.0, 3.7, 0.0, 9.4, WHITE)              # locking wall
     for i in range(4):
         x = 3.96 * i
         s.box(x - 0.57, x + 0.57, -0.57, 0.57, -3.4, 8.5, METAL)
