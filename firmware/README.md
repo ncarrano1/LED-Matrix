@@ -53,11 +53,20 @@ the Mac when tried (cause not yet found).
     tools/.venv/bin/python tools/ledmatrix.py brightness 40
     tools/.venv/bin/python tools/ledmatrix.py flip none|x|y|xy
 
-Or use the drag-and-drop app: run `tools/make_app.sh` once to build
-`LED Matrix.app` in the project folder, then drop photos or a folder onto
-its icon. Double-clicking it offers the other actions (brightness, time
-per photo, removing photos). The app is a thin wrapper round
-`ledmatrix.py`; rebuild it if the project folder moves.
+Or use the Mac app: run `tools/make_app.sh` once to build
+`LED Matrix.app` in the project folder. Drop photos or a folder onto its
+icon, or double-click it. A window opens in the browser where you:
+
+- drag and zoom each photo to choose the square to keep, with the exact
+  64x64 result shown beside it,
+- pick a conversion style and send it to the panel,
+- see the photos stored on the board, show or remove them,
+- set brightness and seconds per photo.
+
+The window is served by `tools/ledmatrix_app.py` on this Mac only
+(127.0.0.1, with a random token in the address). It stops by itself a few
+minutes after the page is closed. Rebuild the app if the project folder
+moves.
 
 HEIC photos from an iPhone are converted with macOS's `sips`. Files that
 are not pictures are skipped and named at the end.

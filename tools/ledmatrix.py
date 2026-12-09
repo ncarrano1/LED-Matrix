@@ -48,6 +48,9 @@ class Board:
         self.s = serial.Serial(find_port(), 115200, timeout=10)
         self.s.reset_input_buffer()
 
+    def close(self):
+        self.s.close()
+
     def cmd(self, c, arg=0, payload=b''):
         self.s.write(b'LM' + struct.pack('<BHHH', c, arg, len(payload), sum(payload) & 0xFFFF) + payload)
         self.s.flush()
@@ -91,18 +94,10 @@ STYLES = ('natural', 'plain', 'vivid', 'soft')
 STYLE = 'natural'
 
 
-def load(path, style=None):
-    """Read a picture, crop it to a centred square, shrink it to 64x64. Returns 12288 bytes of sRGB.
-
-    plain    straight shrink (what firmware 1.0 uploads looked like)
-    natural  shrink in linear light, so bright details keep their weight, then sharpen slightly (default)
-    vivid    natural, with more contrast and colour
-    soft     natural, without the sharpening and with a little less colour
-    """
+def open_image(path):
+    """Read a picture file, turned the right way up, as RGB."""
     import os, subprocess, tempfile
-    import numpy as np
-    from PIL import Image, ImageOps, ImageFilter, ImageEnhance
-    style = style or STYLE
+    from PIL import Image, ImageOps
     try:
         im = Image.open(path)
         im.load()
@@ -113,20 +108,41 @@ def load(path, style=None):
         if r.returncode != 0 or not os.path.exists(tmp):
             raise ValueError('not a picture this tool can read')
         im = Image.open(tmp)
-    im = ImageOps.exif_transpose(im).convert('RGB')
-    side = min(im.size)
-    left, top = (im.width - side) // 2, (im.height - side) // 2
+    return ImageOps.exif_transpose(im).convert('RGB')
+
+
+def convert(im, style=None, crop=None):
+    """Crop a picture to a square and shrink it to 64x64. Returns 12288 bytes of sRGB.
+
+    crop is (left, top, side) in pixels; without it the centred square is used.
+
+    plain    straight shrink (what firmware 1.0 uploads looked like)
+    natural  shrink in linear light, so bright details keep their weight, then sharpen slightly (default)
+    vivid    natural, with more contrast and colour
+    soft     natural, without the sharpening and with a little less colour
+    """
+    import numpy as np
+    from PIL import Image, ImageFilter, ImageEnhance
+    style = style or STYLE
+    if crop:
+        left, top, side = (int(round(v)) for v in crop)
+        side = max(8, min(side, im.width, im.height))
+        left = max(0, min(left, im.width - side)); top = max(0, min(top, im.height - side))
+    else:
+        side = min(im.size)
+        left, top = (im.width - side) // 2, (im.height - side) // 2
     im = im.crop((left, top, left + side, top + side))
     if style == 'plain':
         return im.resize((64, 64), Image.LANCZOS).tobytes()
-    if side > 1024:                                   # plenty for a 64x64 result, and keeps the next step quick
-        im = im.resize((1024, 1024), Image.BOX)
+    # bring it to a multiple of 64 first, so the averaging below takes whole blocks
+    work = 1024 if side >= 1024 else max(64, (side // 64) * 64)
+    im = im.resize((work, work), Image.BOX if side >= work * 2 else Image.BICUBIC)
     # average the light itself, not the sRGB code values: otherwise small bright things come out too dark
     a = np.asarray(im, dtype=np.float32) / 255.0
     lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
     # plain area averaging: a sharper filter rings in linear light and leaves black specks next to highlights
-    chans = [np.asarray(Image.fromarray(np.ascontiguousarray(lin[:, :, c])).resize((64, 64), Image.BOX)) for c in range(3)]
-    lin = np.clip(np.stack(chans, axis=2), 0.0, 1.0)
+    k = work // 64
+    lin = np.clip(lin.reshape(64, k, 64, k, 3).mean(axis=(1, 3)), 0.0, 1.0)
     a = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
     im = Image.fromarray((np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8))
     if style != 'soft':
@@ -136,6 +152,10 @@ def load(path, style=None):
     if style == 'soft':
         im = ImageEnhance.Color(im).enhance(0.85)
     return im.tobytes()
+
+
+def load(path, style=None, crop=None):
+    return convert(open_image(path), style, crop)
 
 
 def used_slots(b):
