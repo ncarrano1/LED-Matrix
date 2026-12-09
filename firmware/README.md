@@ -4,8 +4,9 @@ Bare-metal firmware for the led_matrix_driver board: no vendor libraries,
 built with a plain Makefile.
 
 It shows photos stored in the board's flash chip on the 64x64 panel, as a
-slideshow with a short fade between photos. Photos are uploaded over USB
-with `tools/ledmatrix.py`.
+slideshow with a short fade between photos. GIFs and short videos play
+as clips in the same slideshow. Everything is uploaded over USB with
+`tools/ledmatrix.py` or the Mac app.
 
 | File | What it does |
 |---|---|
@@ -19,8 +20,9 @@ with `tools/ledmatrix.py`.
 ## Tools
 
 Installed with Homebrew: `arm-none-eabi-gcc`, `arm-none-eabi-binutils`,
-`stlink`, `open-ocd`, `dfu-util`. The upload tool needs `pyserial` and
-`Pillow`, which are installed in `tools/.venv`.
+`stlink`, `open-ocd`, `dfu-util`, and `ffmpeg` for converting videos. The
+upload tool needs `pyserial`, `Pillow` and `numpy`, which are installed
+in `tools/.venv`.
 
 ## Build and flash
 
@@ -125,10 +127,40 @@ strength of each colour, for a panel whose white looks tinted.
 
 ## Storage
 
-W25Q128, 16 MB. Sector 0 holds the settings. Each photo has a 16 KiB slot
-starting at 0x4000: a 4-byte marker, then 12,288 bytes of RGB from offset
-0x100. Room for 250 photos. The marker is written last, so a photo cut
-off by a power loss is never shown.
+W25Q128, 16 MB.
+
+| From | What |
+|---|---|
+| 0x000000 | Settings, one sector |
+| 0x004000 | 250 slots of 16 KiB, one per photo or clip |
+| 0x400000 | Clip frames, 12 KiB each, to the end of the chip: 1,024 frames |
+
+A photo slot holds a 4-byte marker, then 12,288 bytes of RGB from offset
+0x100. A clip's slot holds its first frame in the same place, so it has a
+still picture like any photo, and a header saying where its frames are,
+how many, and how long each is shown. The marker or header is written
+last, so something cut off by a power loss is never shown.
+
+Clip frames are stored uncompressed. 1,024 frames is about 68 seconds at
+15 frames a second, shared by all clips. Deleting a clip frees its
+frames; clips are never moved, so space can become fragmented.
+
+## Clips (GIFs and videos)
+
+The Mac does the conversion: `ledmatrix.py` and the app turn a GIF or a
+video into 64x64 frames at an even rate, at most 20 seconds per file.
+GIFs keep their own speed (limited to 5 to 25 frames a second); videos
+are taken at 15 frames a second with `ffmpeg`. There is no sound.
+
+The board plays a clip in the slideshow like a photo. It always runs
+through to its end, loops until the time per photo has passed, and then
+gives way at the end of a run-through. If it is the only thing stored it
+loops forever.
+
+Fetching a frame from flash and preparing it takes about 33 ms, so the
+board tops out at roughly 30 frames a second. Uploading takes about 0.2 s
+per frame, mostly erasing flash; the panel shows the frames as they
+arrive.
 
 ## USB protocol
 

@@ -8,22 +8,39 @@
 #include "flash.h"
 #include "usb.h"
 
-#define FW_VERSION   0x0101u
+#define FW_VERSION   0x0102u
 
-/* ---- flash layout: sector 0 settings, then one 16 KiB slot per photo ---- */
+/* ---- flash layout ----
+ * 0x000000  settings (one sector)
+ * 0x004000  250 slots of 16 KiB: one per photo or clip. A clip's slot holds its first frame and says
+ *           where the rest are.
+ * 0x400000  clip frames, 12 KiB each (three sectors), to the end of the chip: 1024 frames on a W25Q128 */
 #define CFG_MAGIC    0x31474643u            /* "CFG1" */
 #define IMG_MAGIC    0x31474D49u            /* "IMG1" */
 #define SLOT_BASE    0x4000u
 #define SLOT_SIZE    0x4000u
 #define SLOT_DATA    0x100u
 #define MAX_SLOTS    250u
+#define CLIP_MAGIC   0x31504C43u            /* "CLP1" */
+#define CLIP_BASE    0x400000u
+#define FRAME_SIZE   0x3000u
+enum { EMPTY = 0, PHOTO = 1, CLIP = 2 };
+struct slot_head { uint32_t magic; uint16_t start, count, frame_ms, spare; };
 
 struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; uint8_t balance[3]; uint8_t spare; };
 /* 10 s per photo, 50 % brightness, no mirroring, all three colours at full strength */
 static struct settings cfg = { CFG_MAGIC, 10, 50, 0, { 100, 100, 100 }, 0 };
 
 static uint32_t nslots, flash_id;
-static uint8_t used[MAX_SLOTS];
+static uint8_t used[MAX_SLOTS];             /* EMPTY, PHOTO or CLIP */
+static uint16_t clip_start[MAX_SLOTS], clip_count[MAX_SLOTS], clip_ms[MAX_SLOTS];
+static uint32_t clip_frames;                /* size of the clip area, in frames */
+/* clip being played */
+static uint8_t playing;
+static uint32_t play_frame, play_next, play_loops, frame_cost_ms;
+/* clip being received from the computer */
+static uint8_t receiving;
+static uint32_t rx_start, rx_count, rx_ms, rx_last;
 static uint8_t cur[IMG_BYTES], nxt[IMG_BYTES], mix[IMG_BYTES], rx[IMG_BYTES];
 static int current = -1;                    /* slot on screen, -1 = test pattern */
 static uint32_t next_change, hold_until, usb_seen;
@@ -58,10 +75,14 @@ static void store_scan(void)
     uint32_t size = flash_size();
     nslots = size > SLOT_BASE ? (size - SLOT_BASE) / SLOT_SIZE : 0;
     if (nslots > MAX_SLOTS) nslots = MAX_SLOTS;
+    clip_frames = size > CLIP_BASE ? (size - CLIP_BASE) / FRAME_SIZE : 0;
     for (unsigned s = 0; s < nslots; s++) {
-        uint32_t m;
-        flash_read(slot_addr(s), (uint8_t *)&m, 4);
-        used[s] = (m == IMG_MAGIC);
+        struct slot_head h;
+        flash_read(slot_addr(s), (uint8_t *)&h, sizeof h);
+        used[s] = h.magic == IMG_MAGIC ? PHOTO : EMPTY;
+        if (h.magic == CLIP_MAGIC && h.count && (uint32_t)h.start + h.count <= clip_frames && h.frame_ms) {
+            used[s] = CLIP; clip_start[s] = h.start; clip_count[s] = h.count; clip_ms[s] = h.frame_ms;
+        }
     }
     struct settings c;
     if (nslots) {
@@ -88,7 +109,56 @@ static void settings_apply(void)
     display_set_flip(cfg.flip);
 }
 
-static unsigned store_count(void) { unsigned n = 0; for (unsigned s = 0; s < nslots; s++) n += used[s]; return n; }
+static unsigned store_count(void) { unsigned n = 0; for (unsigned s = 0; s < nslots; s++) n += used[s] != EMPTY; return n; }
+
+static uint32_t frame_addr(uint32_t f) { return CLIP_BASE + f * FRAME_SIZE; }
+
+static unsigned clip_frames_used(void)
+{
+    unsigned n = 0;
+    for (unsigned s = 0; s < nslots; s++) if (used[s] == CLIP) n += clip_count[s];
+    return n;
+}
+
+/* First run of `count` free frames, or -1. Clips never move, so deleting one can leave a gap. */
+static int clip_alloc(uint32_t count)
+{
+    uint32_t at = 0;
+    for (;;) {
+        if (at + count > clip_frames) return -1;
+        unsigned s;
+        for (s = 0; s < nslots; s++)
+            if (used[s] == CLIP && at < (uint32_t)clip_start[s] + clip_count[s] && clip_start[s] < at + count) break;
+        if (s == nslots) return (int)at;
+        at = (uint32_t)clip_start[s] + clip_count[s];
+    }
+}
+
+static int frame_write(uint32_t f, const uint8_t *img)
+{
+    uint32_t a = frame_addr(f);
+    for (uint32_t o = 0; o < FRAME_SIZE; o += 4096u) flash_erase_sector(a + o);
+    flash_write(a, img, IMG_BYTES);
+    flash_read(a, mix, IMG_BYTES);              /* read it back: a clip with a bad frame is worse than a failed upload */
+    for (unsigned i = 0; i < IMG_BYTES; i++) if (mix[i] != img[i]) return -1;
+    return 0;
+}
+
+/* Give a finished clip a slot: its first frame goes in as the still picture, then the header. */
+static int clip_commit(unsigned s, uint32_t start, uint32_t count, uint32_t ms)
+{
+    struct slot_head h = { CLIP_MAGIC, (uint16_t)start, (uint16_t)count, (uint16_t)ms, 0 }, check;
+    uint32_t a = slot_addr(s);
+    used[s] = EMPTY;
+    flash_read(frame_addr(start), mix, IMG_BYTES);
+    for (uint32_t o = 0; o < SLOT_SIZE; o += 4096u) flash_erase_sector(a + o);
+    flash_write(a + SLOT_DATA, mix, IMG_BYTES);
+    flash_write(a, (const uint8_t *)&h, sizeof h);
+    flash_read(a, (uint8_t *)&check, sizeof check);
+    if (check.magic != CLIP_MAGIC || check.start != h.start || check.count != h.count) return -1;
+    used[s] = CLIP; clip_start[s] = h.start; clip_count[s] = h.count; clip_ms[s] = h.frame_ms;
+    return 0;
+}
 
 static int store_write(unsigned s, const uint8_t *img)
 {
@@ -100,13 +170,13 @@ static int store_write(unsigned s, const uint8_t *img)
     flash_write(a, (const uint8_t *)&m, 4);     /* the marker goes in last: a half-written photo is never shown */
     flash_read(a, (uint8_t *)&check, 4);
     if (check != IMG_MAGIC) return -1;
-    used[s] = 1;
+    used[s] = PHOTO;
     return 0;
 }
 
 static void store_delete(unsigned s)
 {
-    if (s < nslots && used[s]) { flash_erase_sector(slot_addr(s)); used[s] = 0; }
+    if (s < nslots && used[s]) { flash_erase_sector(slot_addr(s)); used[s] = EMPTY; }      /* a clip's frames become free space */
 }
 
 /* ---- pictures ---- */
@@ -143,8 +213,26 @@ static void show_slot(int s, int fade)
     if (s >= 0 && (unsigned)s < nslots && used[s]) flash_read(slot_addr((unsigned)s) + SLOT_DATA, nxt, IMG_BYTES);
     else { test_pattern(nxt); s = -1; }
     current = s;
+    playing = 0;
     transition(fade);
     next_change = ticks + (uint32_t)cfg.interval_s * 1000u;
+    if (s >= 0 && used[s] == CLIP && clip_count[s] > 1) {      /* the slot's picture is frame 0; carry on from frame 1 */
+        playing = 1; play_frame = 1; play_loops = 0;
+        play_next = ticks + clip_ms[s];
+    }
+}
+
+/* Called all the time from the main loop: shows the next frame of a clip when it is due. */
+static void play_task(void)
+{
+    if (!playing || receiving || current < 0 || (int32_t)(ticks - play_next) < 0) return;
+    uint32_t t0 = ticks;
+    flash_read(frame_addr(clip_start[current] + play_frame), cur, IMG_BYTES);
+    display_show(cur);
+    frame_cost_ms = ticks - t0;
+    if (++play_frame >= clip_count[current]) { play_frame = 0; play_loops++; }
+    play_next += clip_ms[current];
+    if ((int32_t)(ticks - play_next) > 0) play_next = ticks;            /* cannot keep up: do not try to catch up */
 }
 
 static int next_slot(int from)
@@ -159,7 +247,8 @@ static int next_slot(int from)
 /* ---- commands from the computer ----
  * request:  'L' 'M' cmd arg(2) len(2) sum(2) payload[len]     sum = 16-bit sum of the payload bytes
  * reply:    'l' 'm' status len(2) payload[len]                status 0 = ok                           */
-enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST, CMD_DIAG, CMD_DFU };
+enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST, CMD_DIAG, CMD_DFU,
+       CMD_CLIP_BEGIN, CMD_CLIP_FRAME, CMD_CLIP_END, CMD_CLIP_INFO };
 
 static void reply(uint8_t status, const uint8_t *payload, unsigned len)
 {
@@ -171,7 +260,7 @@ static void put16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(
 
 static void execute(unsigned cmd, unsigned arg, unsigned len)
 {
-    uint8_t out[20];
+    uint8_t out[24];
     switch (cmd) {
     case CMD_INFO:
         put16(out, FW_VERSION); put16(out + 2, nslots); put16(out + 4, store_count()); put16(out + 6, cfg.interval_s);
@@ -179,7 +268,8 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         out[10] = (uint8_t)(flash_id >> 16); out[11] = (uint8_t)(flash_id >> 8); out[12] = (uint8_t)flash_id;
         put16(out + 13, (unsigned)(current < 0 ? 0xFFFF : current));
         out[15] = cfg.balance[0]; out[16] = cfg.balance[1]; out[17] = cfg.balance[2];
-        reply(0, out, 18);
+        put16(out + 18, clip_frames); put16(out + 20, clip_frames_used());
+        reply(0, out, 22);
         break;
     case CMD_WRITE: {
         if (len != IMG_BYTES) { reply(2, 0, 0); break; }
@@ -223,6 +313,7 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         if (len != IMG_BYTES) { reply(2, 0, 0); break; }
         reply(0, 0, 0);
         for (unsigned i = 0; i < IMG_BYTES; i++) nxt[i] = rx[i];
+        playing = 0;
         transition(0);
         hold_until = ticks + 60000u;        /* stay on this picture for a minute, or until the button */
         break;
@@ -234,10 +325,43 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
     case CMD_LIST:
         reply(0, used, nslots);             /* one byte per slot: 1 = holds a photo */
         break;
+    case CMD_CLIP_BEGIN: {                                  /* arg = number of frames, payload = milliseconds per frame */
+        unsigned ms = len >= 2 ? (unsigned)(rx[0] | (rx[1] << 8)) : 0;
+        int at = (arg && ms >= 20 && ms <= 2000) ? clip_alloc(arg) : -1;
+        if (!arg || ms < 20 || ms > 2000) { reply(2, 0, 0); break; }
+        if (at < 0) { reply(3, 0, 0); break; }
+        receiving = 1; rx_start = (uint32_t)at; rx_count = arg; rx_ms = ms; rx_last = ticks;
+        playing = 0;
+        put16(out, (unsigned)at); reply(0, out, 2);
+        break; }
+    case CMD_CLIP_FRAME:                                    /* arg = frame number, payload = the frame */
+        if (!receiving || arg >= rx_count || len != IMG_BYTES) { reply(2, 0, 0); break; }
+        rx_last = ticks;
+        if (frame_write(rx_start + arg, rx)) { receiving = 0; reply(5, 0, 0); break; }
+        reply(0, 0, 0);
+        for (unsigned i = 0; i < IMG_BYTES; i++) cur[i] = rx[i];
+        display_show(cur);                                  /* the panel shows the frames as they arrive */
+        break;
+    case CMD_CLIP_END: {
+        if (!receiving) { reply(2, 0, 0); break; }
+        receiving = 0;
+        unsigned s;
+        for (s = 0; s < nslots && used[s]; s++) { }
+        if (s >= nslots) { reply(3, 0, 0); break; }
+        if (clip_commit(s, rx_start, rx_count, rx_ms)) { reply(5, 0, 0); break; }
+        put16(out, s); reply(0, out, 2);
+        show_slot((int)s, 0);
+        break; }
+    case CMD_CLIP_INFO:                                     /* arg = slot */
+        if (arg >= nslots || used[arg] != CLIP) { reply(3, 0, 0); break; }
+        put16(out, clip_start[arg]); put16(out + 2, clip_count[arg]); put16(out + 4, clip_ms[arg]);
+        reply(0, out, 6);
+        break;
     case CMD_DIAG:
         out[0] = flash_status(1); out[1] = flash_status(2); out[2] = flash_status(3);
         out[3] = (uint8_t)((RCC_CR >> 17) & 1u);            /* 1 = running from the crystal */
-        reply(0, out, 4);
+        out[4] = (uint8_t)(frame_cost_ms > 255u ? 255u : frame_cost_ms);    /* time to fetch and show the last clip frame */
+        reply(0, out, 5);
         break;
     case CMD_DFU:                                           /* restart into the STM32's built-in USB loader */
         reply(0, 0, 0);
@@ -310,6 +434,11 @@ int main(void)
     uint32_t pressed_at = 0;
     for (;;) {
         usb_task();
+        play_task();
+        if (receiving && ticks - rx_last > 10000u) {         /* the computer gave up half-way: back to the slideshow */
+            receiving = 0;
+            show_slot(current, 0);
+        }
 
         int down = button();
         if (down && !was_down && ticks - pressed_at > 200u) {
@@ -319,7 +448,9 @@ int main(void)
         }
         was_down = down;
 
-        if ((int32_t)(ticks - next_change) >= 0 && (int32_t)(ticks - hold_until) >= 0) {
+        /* a clip is never cut short: it gives way only at the end of a run-through */
+        int clip_busy = playing && (play_loops == 0 || play_frame != 0);
+        if (!receiving && !clip_busy && (int32_t)(ticks - next_change) >= 0 && (int32_t)(ticks - hold_until) >= 0) {
             int n = next_slot(current < 0 ? (int)nslots - 1 : current);
             if (n != current) show_slot(n, 1);
             else next_change = ticks + (uint32_t)cfg.interval_s * 1000u;

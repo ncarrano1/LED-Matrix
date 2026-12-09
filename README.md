@@ -1,7 +1,7 @@
 # LED matrix driver
 
 An STM32F411 board that drives one Waveshare 64x64 P2 HUB75 LED panel and
-shows photos uploaded over USB as a slideshow. The board is a 2-layer,
+shows photos, GIFs and short videos uploaded over USB as a slideshow. The board is a 2-layer,
 90 x 60 mm design made and assembled by JLCPCB, with a 3D-printed stand
 that holds the panel at 60 degrees.
 

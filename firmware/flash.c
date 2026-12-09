@@ -41,7 +41,7 @@ uint32_t flash_init(void)
     MODER(GPIOB)   = (MODER(GPIOB) & ~(0xFFu << 24)) | (0x01u << 24) | (0x2Au << 26);
     OSPEEDR(GPIOB) = (OSPEEDR(GPIOB) & ~(0xFFu << 24)) | (0xAAu << 24);
     AFRH(GPIOB)    = (AFRH(GPIOB) & ~(0xFFFu << 20)) | (0x555u << 20);
-    SPI2_CR1 = (1u << 9) | (1u << 8) | (1u << 6) | (1u << 3) | (1u << 2);     /* software CS, enable, 48 MHz / 4, master, mode 0 */
+    SPI2_CR1 = (1u << 9) | (1u << 8) | (1u << 6) | (1u << 2);                /* software CS, enable, 48 MHz / 2, master, mode 0 */
 
     cs(1); xfer(0xAB); cs(0);               /* release from power-down, in case */
     for (volatile int i = 0; i < 10000; i++) { }

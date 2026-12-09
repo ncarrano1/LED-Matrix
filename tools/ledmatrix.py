@@ -3,6 +3,7 @@
 
   ledmatrix.py info                     firmware, photo count, settings
   ledmatrix.py upload a.jpg b.heic dir  crop to a square, shrink to 64x64, store and show (folders are searched)
+                                        GIFs and videos (mp4, mov ...) are stored as clips, up to 20 s each
   ledmatrix.py list                     slots that hold a photo
   ledmatrix.py show N                   jump to slot N ("test" for the test pattern)
   ledmatrix.py delete N [N ...]         remove photos
@@ -30,8 +31,8 @@ from serial.tools import list_ports
 
 VID, PID = 0x1209, 0x0001
 IMG_BYTES = 64 * 64 * 3
-INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU = range(1, 12)
-ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no free slot', 5: 'the flash chip did not store the photo',
+INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU, CLIP_BEGIN, CLIP_FRAME, CLIP_END, CLIP_INFO = range(1, 16)
+ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room left on the board', 5: 'the flash chip did not store the photo',
           4: 'data damaged on the way'}
 
 
@@ -70,11 +71,15 @@ class Board:
         v, nslots, used, interval, bright, flip = struct.unpack('<HHHHBB', d[:10])
         cur = struct.unpack('<H', d[13:15])[0]
         bal = tuple(d[15:18]) if len(d) >= 18 else (100, 100, 100)
+        cf, cu = struct.unpack('<HH', d[18:22]) if len(d) >= 22 else (0, 0)
         return dict(version='%d.%d' % (v >> 8, v & 255), slots=nslots, photos=used, interval=interval, brightness=bright,
-                    flip=flip, balance=bal, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
+                    flip=flip, balance=bal, clip_frames=cf, clip_used=cu, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
 
 
-IMAGE_TYPES = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.gif', '.bmp', '.tif', '.tiff', '.webp')
+VIDEO_TYPES = ('.mp4', '.mov', '.m4v', '.avi', '.mkv', '.webm')
+IMAGE_TYPES = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.gif', '.bmp', '.tif', '.tiff', '.webp') + VIDEO_TYPES
+MAX_SECONDS = 20          # longest clip taken from one file, unless told otherwise
+VIDEO_FPS = 15
 
 
 def expand(paths):
@@ -109,6 +114,89 @@ def open_image(path):
             raise ValueError('not a picture this tool can read')
         im = Image.open(tmp)
     return ImageOps.exif_transpose(im).convert('RGB')
+
+
+def find_ffmpeg():
+    import shutil
+    for c in ('ffmpeg', '/opt/homebrew/bin/ffmpeg', '/usr/local/bin/ffmpeg'):
+        p = shutil.which(c)
+        if p:
+            return p
+    return None
+
+
+def load_frames(path, max_seconds=None, fps=None):
+    """A picture file as ([image], 0); a GIF or video as (frames, milliseconds per frame).
+
+    Frames are RGB images no larger than needed for a 64x64 result. Clips are cut to max_seconds.
+    """
+    import os, subprocess
+    from PIL import Image
+    max_seconds = max_seconds or MAX_SECONDS
+    if path.lower().endswith(VIDEO_TYPES):
+        ff = find_ffmpeg()
+        if not ff:
+            raise ValueError('videos need ffmpeg (brew install ffmpeg)')
+        ms = int(round(1000.0 / (fps or VIDEO_FPS)))
+        # every frame as a small PPM picture on a pipe: the header of each says how big it is
+        p = subprocess.run([ff, '-v', 'error', '-i', path, '-t', str(max_seconds), '-an',
+                            '-vf', 'fps=1000/%d,scale=w=384:h=384:force_original_aspect_ratio=decrease' % ms,
+                            '-f', 'image2pipe', '-vcodec', 'ppm', '-'], capture_output=True)
+        data, frames, at = p.stdout, [], 0
+        while data[at:at + 2] == b'P6':
+            fields, i = [], at + 2
+            while len(fields) < 3:                      # width, height, maximum value
+                while data[i:i + 1].isspace(): i += 1
+                j = i
+                while not data[j:j + 1].isspace(): j += 1
+                fields.append(int(data[i:j])); i = j
+            i += 1
+            w, h = fields[0], fields[1]
+            frames.append(Image.frombytes('RGB', (w, h), data[i:i + w * h * 3]))
+            at = i + w * h * 3
+        if not frames:
+            raise ValueError('ffmpeg could not read it: ' + p.stderr.decode(errors='replace').strip()[:200])
+        return (frames, ms) if len(frames) > 1 else (frames, 0)
+    im = None
+    try:
+        im = Image.open(path)
+        n = getattr(im, 'n_frames', 1)
+    except Exception:
+        n = 1
+    if n <= 1:
+        return [open_image(path)], 0
+    # animated GIF, WebP or PNG: put its frames on an even time grid
+    shots, times, t = [], [], 0
+    for k in range(n):
+        im.seek(k)
+        d = im.info.get('duration', 100) or 100
+        f = im.convert('RGB')
+        f.thumbnail((384, 384))
+        shots.append(f); times.append(t); t += d
+        if t >= max_seconds * 1000:
+            break
+    ms = int(round(1000.0 / fps)) if fps else max(40, min(200, sorted(b - a for a, b in zip(times, times[1:] + [t]))[len(times) // 2]))
+    frames, k = [], 0
+    for tick in range(0, t, ms):
+        while k + 1 < len(times) and times[k + 1] <= tick: k += 1
+        frames.append(shots[k])
+    return frames, ms
+
+
+def send_clip(b, frames, ms, style=None, crop=None, progress=None):
+    """Convert and store a clip. frames are images; crop is in the first frame's pixels. Returns (slot, frames sent)."""
+    info = b.info()
+    room = info['clip_frames'] - info['clip_used']
+    if room < 2:
+        sys.exit('The board refused: no room left for clips')
+    frames = frames[:room]
+    b.cmd(CLIP_BEGIN, len(frames), struct.pack('<H', ms))
+    for k, f in enumerate(frames):
+        b.cmd(CLIP_FRAME, k, convert(f, style, crop))
+        if progress:
+            progress(k + 1, len(frames))
+    slot = struct.unpack('<H', b.cmd(CLIP_END))[0]
+    return slot, len(frames)
 
 
 def convert(im, style=None, crop=None):
@@ -173,7 +261,8 @@ def main(a):
     if c == 'info':
         i = b.info()
         print('firmware %(version)s, flash id %(flash_id)s' % i)
-        print('%(photos)d photos stored, room for %(slots)d' % i)
+        print('%(photos)d photos and clips stored, room for %(slots)d' % i)
+        print('clip space: %d of %d frames used' % (i['clip_used'], i['clip_frames']))
         print('%(interval)d s per photo, brightness %(brightness)d %%,' % i,
               'flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
         print('colour balance: red %d %%, green %d %%, blue %d %%' % i['balance'])
@@ -183,14 +272,23 @@ def main(a):
         done, skipped = 0, []
         for path in expand(a[1:]):
             try:
-                data = load(path)
+                frames, ms = load_frames(path)
+                data = convert(frames[0]) if ms == 0 else None
             except Exception as e:
                 skipped.append('%s (%s)' % (os.path.basename(path), e)); continue
+            if ms:
+                def tick(k, n):
+                    print('\r%s: frame %d of %d' % (os.path.basename(path), k, n), end='', flush=True)
+                slot, n = send_clip(b, frames, ms, progress=tick)
+                print('\r%s -> slot %d, %d frames, %.1f s%s' % (os.path.basename(path), slot, n, n * ms / 1000.0,
+                                                               '' if n == len(frames) else ' (cut short: the board is full)'))
+                done += 1
+                continue
             slot = struct.unpack('<H', b.cmd(WRITE, 0xFFFF, data))[0]
             print('%s -> slot %d' % (os.path.basename(path), slot))
             done += 1
             time.sleep(0.4)                           # the board fades to the new photo before it listens again
-        print('%d photo%s uploaded.' % (done, '' if done == 1 else 's'))
+        print('%d item%s uploaded.' % (done, '' if done == 1 else 's'))
         if skipped:
             print('Skipped: ' + '; '.join(skipped))
         if not done:
@@ -235,6 +333,8 @@ def main(a):
     elif c == 'diag':
         d = b.cmd(DIAG)
         print('flash status registers: %02X %02X %02X; crystal %s' % (d[0], d[1], d[2], 'running' if d[3] else 'NOT running'))
+        if len(d) >= 5:
+            print('last clip frame took %d ms to fetch and show' % d[4])
     elif c == 'dfu':
         b.cmd(DFU)
         print('The board is restarting into its USB loader. Now run: make -C firmware dfu')

@@ -29,17 +29,39 @@ queue = []             # ids waiting to be picked up by the page
 last_seen = time.time()
 last_ping = 0.0
 lock = threading.Lock()
+job = {}               # a clip being sent: id, name, done, total, slot, error, finished
 
 
 def add_image(path, name=None):
-    im = ledmatrix.open_image(path)
+    frames, ms = ledmatrix.load_frames(path)
     i = secrets.token_hex(6)
-    images[i] = dict(name=name or os.path.basename(path), im=im)
+    images[i] = dict(name=name or os.path.basename(path), im=frames[0], frames=frames, ms=ms)
     return i
 
 
-def board(fn):
+def describe(i):
+    e = images[i]
+    return dict(id=i, name=e['name'], w=e['im'].width, h=e['im'].height, frames=len(e['frames']), ms=e['ms'])
+
+
+def send_clip_job(i, style, crop):
+    e = images[i]
+    def go(b):
+        def tick(k, n):
+            job.update(done=k, total=n)
+        return ledmatrix.send_clip(b, e['frames'], e['ms'], style, crop, tick)
+    r, err = board(go, during_job=True)
+    if err:
+        job.update(error=err, finished=True)
+    else:
+        images.pop(i, None)
+        job.update(slot=r[0], sent=r[1], finished=True)
+
+
+def board(fn, during_job=False):
     """Run fn(board); returns (result, None) or (None, message)."""
+    if job and not job.get('finished') and not during_job:
+        return None, 'Busy sending a clip to the board.'
     b = None
     try:
         b = ledmatrix.Board()
@@ -93,7 +115,7 @@ class Handler(BaseHTTPRequestHandler):
             if head == 'ping':
                 last_ping = time.time()
                 ids, queue[:] = list(queue), []
-                return self.send(200, {'new': [dict(id=i, name=images[i]['name'], w=images[i]['im'].width, h=images[i]['im'].height) for i in ids]})
+                return self.send(200, {'new': [describe(i) for i in ids if i in images], 'job': dict(job)})
             if method == 'POST' and head == 'open':             # a file dropped on the page: the body is the file
                 n = int(self.headers.get('Content-Length', '0'))
                 name = urllib.parse.unquote(self.headers.get('X-Name', 'photo'))
@@ -104,8 +126,7 @@ class Handler(BaseHTTPRequestHandler):
                     i = add_image(tmp, name)
                 except Exception as e:
                     return self.send(200, {'error': '%s: %s' % (name, e)})
-                im = images[i]['im']
-                return self.send(200, dict(id=i, name=name, w=im.width, h=im.height))
+                return self.send(200, describe(i))
             if method == 'POST' and head == 'enqueue':          # files dropped on the app icon: the body is a list of paths
                 paths = json.loads(self.rfile.read(int(self.headers.get('Content-Length', '0'))) or b'[]')
                 for p in ledmatrix.expand(paths):
@@ -119,11 +140,18 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, out.getvalue(), 'image/jpeg')
             if head == 'preview' and arg in images:             # the exact 64x64 pixels that would be sent
                 im = images[arg]['im']
-                data = ledmatrix.convert(im, q.get('style'), crop_of(q, im))
+                fr = images[arg]['frames']
+                data = ledmatrix.convert(fr[int(q.get('f', '0')) % len(fr)], q.get('style'), crop_of(q, im))
                 out = io.BytesIO(); Image.frombytes('RGB', (64, 64), data).save(out, 'PNG')
                 return self.send(200, out.getvalue(), 'image/png')
             if method == 'POST' and head == 'send' and arg in images:
                 im = images[arg]['im']
+                if images[arg]['ms']:                           # a clip takes a while: send it in the background
+                    if job and not job.get('finished'):
+                        return self.send(200, {'error': 'Busy sending another clip.'})
+                    job.clear(); job.update(id=arg, name=images[arg]['name'], done=0, total=len(images[arg]['frames']))
+                    threading.Thread(target=send_clip_job, args=(arg, q.get('style'), crop_of(q, im)), daemon=True).start()
+                    return self.send(200, {'job': True})
                 data = ledmatrix.convert(im, q.get('style'), crop_of(q, im))
                 def go(b):
                     import struct
@@ -139,7 +167,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, {'ok': True})
             if head == 'board':
                 def go(b):
-                    i = b.info(); i['used'] = ledmatrix.used_slots(b); return i
+                    i = b.info(); kinds = b.cmd(ledmatrix.LIST)
+                    i['used'] = [k for k, v in enumerate(kinds) if v]
+                    i['clips'] = [k for k, v in enumerate(kinds) if v == 2]
+                    return i
                 info, err = board(go)
                 return self.send(200, {'error': err} if err else info)
             if head == 'slot':                                  # a stored photo, as PNG
@@ -205,6 +236,8 @@ button:disabled { opacity: .5; cursor: default; }
 .ph.now img { outline: 3px solid var(--accent); }
 .ph button { position: absolute; top: 4px; right: 4px; padding: 0 7px; line-height: 22px; border-radius: 11px; }
 .ph span { font-size: 12px; color: var(--dim); }
+.ph .clip { position: absolute; left: 4px; top: 4px; background: rgba(0,0,0,.6); color: #fff; border-radius: 4px; padding: 0 5px; font-size: 11px; line-height: 18px; }
+progress { width: 100%; margin-top: 12px; }
 .settings { display: flex; gap: 28px; flex-wrap: wrap; align-items: flex-end; }
 .settings > div { min-width: 200px; }
 </style></head><body><main>
@@ -212,7 +245,7 @@ button:disabled { opacity: .5; cursor: default; }
 <p class="sub" id="status">Looking for the board…</p>
 
 <div class="card">
-  <div id="drop">Drop photos here, or click to choose them<input id="pick" type="file" accept="image/*,.heic,.heif" multiple hidden></div>
+  <div id="drop">Drop photos, GIFs or videos here, or click to choose them<input id="pick" type="file" accept="image/*,video/*,.heic,.heif" multiple hidden></div>
   <div id="editor">
     <h2 id="title"></h2>
     <div class="work">
@@ -224,7 +257,8 @@ button:disabled { opacity: .5; cursor: default; }
         <label for="style">Style</label>
         <select id="style"><option value="natural">Natural</option><option value="vivid">Vivid</option><option value="soft">Soft</option><option value="plain">Plain</option></select>
         <div class="row"><button class="primary" id="send">Send to panel</button><button id="skip">Skip</button><span class="note" id="left"></span></div>
-        <div class="note" style="margin-top:10px">Drag the photo to move it. Scroll or use the slider to zoom.</div>
+        <progress id="prog" max="1" value="0" hidden></progress><div class="note" id="progtext"></div>
+        <div class="note" style="margin-top:10px">Drag the picture to move it. Scroll or use the slider to zoom.</div>
       </div>
     </div>
   </div>
@@ -249,7 +283,7 @@ button:disabled { opacity: .5; cursor: default; }
 const T = '__TOKEN__', $ = id => document.getElementById(id);
 const url = (p, o = {}) => p + '?' + new URLSearchParams({ t: T, ...o });
 const api = async (p, o = {}, init = {}) => (await fetch(url(p, o), init)).json();
-let pending = [], cur = null, img = null, crop = null, timer = null, busy = false;
+let pending = [], cur = null, img = null, crop = null, timer = null, busy = false, pf = 0, sending = null;
 
 function say(m) { $('msg').textContent = m || ''; }
 
@@ -260,7 +294,8 @@ function start() {
   img.onload = () => {
     const side = Math.min(cur.w, cur.h);
     crop = { x: (cur.w - side) / 2, y: (cur.h - side) / 2, s: side };
-    $('zoom').value = 0; $('title').textContent = cur.name;
+    $('zoom').value = 0; pf = 0;
+    $('title').textContent = cur.name + (cur.ms ? ' · clip, ' + cur.frames + ' frames, ' + (cur.frames * cur.ms / 1000).toFixed(1) + ' s' : '');
     $('editor').style.display = 'block'; draw(); preview(0);
   };
   img.src = url('/img/' + cur.id);
@@ -284,7 +319,7 @@ function cropQuery() { return { x: crop.x / cur.w, y: crop.y / cur.h, s: crop.s 
 
 function preview(wait = 120) {
   clearTimeout(timer);
-  timer = setTimeout(() => { if (cur) $('result').src = url('/preview/' + cur.id, { ...cropQuery(), n: Date.now() }); }, wait);
+  timer = setTimeout(() => { if (cur) $('result').src = url('/preview/' + cur.id, { ...cropQuery(), f: pf, n: Date.now() }); }, wait);
 }
 
 function setZoom(s, fx = 0.5, fy = 0.5) {
@@ -326,6 +361,8 @@ view.onkeydown = e => {
 };
 
 function done() { cur = null; start(); }
+// a clip's preview steps through its frames at roughly the real speed
+setInterval(() => { if (cur && cur.ms && !drag && !sending) { pf = (pf + Math.max(1, Math.round(200 / cur.ms))) % cur.frames; preview(0); } }, 200);
 
 $('send').onclick = async () => {
   if (!cur || busy) return;
@@ -333,6 +370,7 @@ $('send').onclick = async () => {
   const r = await api('/send/' + cur.id, cropQuery(), { method: 'POST' });
   busy = false; $('send').disabled = false;
   if (r.error) return say(r.error);
+  if (r.job) { sending = cur.id; busy = true; $('send').disabled = true; $('prog').hidden = false; $('prog').value = 0; return; }
   done(); refresh();
 };
 $('skip').onclick = () => { if (cur) { api('/forget/' + cur.id); done(); } };
@@ -356,7 +394,7 @@ async function refresh() {
   const b = await api('/board');
   if (b.error) { $('status').textContent = b.error; return; }
   $('status').textContent = 'Board connected. Firmware ' + b.version + '.';
-  $('count').textContent = b.photos + ' of ' + b.slots;
+  $('count').textContent = b.photos + ' of ' + b.slots + ' slots · clip space ' + Math.round(100 * b.clip_used / Math.max(1, b.clip_frames)) + ' % used';
   $('empty').hidden = b.used.length > 0;
   if (!settingsLoaded) { $('bright').value = b.brightness; $('brightv').textContent = b.brightness + ' %'; $('secs').value = b.interval; settingsLoaded = true; }
   const grid = $('grid'), have = new Set([...grid.children].map(d => +d.dataset.slot));
@@ -369,7 +407,9 @@ async function refresh() {
     const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove photo in slot ' + s);
     x.onclick = async () => { const r = await api('/do/delete', { v: s }, { method: 'POST' }); if (r.error) say(r.error); refresh(); };
     const t = document.createElement('span'); t.textContent = 'Slot ' + s;
-    d.append(im, x, t); grid.append(d);
+    d.append(im, x, t);
+    if ((b.clips || []).includes(s)) { const c = document.createElement('div'); c.className = 'clip'; c.textContent = '▶ clip'; d.append(c); }
+    grid.append(d);
   }
   for (const d of grid.children) d.classList.toggle('now', +d.dataset.slot === b.current);
 }
@@ -378,9 +418,22 @@ $('bright').onchange = async e => { const r = await api('/do/brightness', { v: e
 $('secs').onchange = async e => { const r = await api('/do/interval', { v: e.target.value }, { method: 'POST' }); if (r.error) say(r.error); };
 
 async function ping() {
-  try { const r = await api('/ping'); for (const n of r.new || []) pending.push(n); start(); } catch (e) {}
+  try {
+    const r = await api('/ping'); for (const n of r.new || []) pending.push(n);
+    const j = r.job || {};
+    if (sending && j.id === sending) {
+      $('prog').max = j.total || 1; $('prog').value = j.done || 0;
+      $('progtext').textContent = j.finished ? '' : 'Sending frame ' + (j.done || 0) + ' of ' + j.total + '. The panel shows them as they arrive.';
+      if (j.finished) {
+        sending = null; busy = false; $('send').disabled = false; $('prog').hidden = true;
+        if (j.error) say(j.error);
+        else { if (j.sent < j.total) say('Stored the first ' + j.sent + ' frames: the board ran out of clip space.'); done(); refresh(); }
+      }
+    }
+    start();
+  } catch (e) {}
 }
-setInterval(ping, 2000); setInterval(() => { if (!busy && !document.hidden) refresh(); }, 15000);
+setInterval(ping, 1000); setInterval(() => { if (!busy && !document.hidden) refresh(); }, 15000);
 ping(); refresh();
 </script></body></html>
 '''
