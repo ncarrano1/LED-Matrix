@@ -125,6 +125,34 @@ def find_ffmpeg():
     return None
 
 
+def video_is_hlg(ff, path):
+    """True for HDR video in the HLG format, which is what iPhones record by default."""
+    import os, subprocess
+    probe = os.path.join(os.path.dirname(ff), 'ffprobe')
+    r = subprocess.run([probe, '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=color_transfer',
+                        '-of', 'default=nw=1:nk=1', path], capture_output=True)
+    return b'arib-std-b67' in r.stdout
+
+
+def hlg_to_srgb(im):
+    """HDR (HLG, BT.2020 colours) frame to an ordinary sRGB picture.
+
+    Without this an HDR video looks flat and washed out, because its numbers mean something else.
+    """
+    import numpy as np
+    from PIL import Image
+    e = np.asarray(im, dtype=np.float32) / 255.0
+    a, b, c = 0.17883277, 0.28466892, 0.55991073
+    lin = np.where(e <= 0.5, e * e / 3.0, (np.exp((e - c) / a) + b) / 12.0)       # scene light, 1.0 = HDR peak
+    m = np.array([[1.6605, -0.5876, -0.0728], [-0.1246, 1.1329, -0.0083], [-0.0182, -0.1006, 1.1187]], dtype=np.float32)
+    lin = np.clip(lin @ m.T, 0.0, None)                                           # BT.2020 primaries to sRGB's
+    x = lin * 2.0                                # HLG is made so its signal looks right on an ordinary screen:
+                                                 # this gain puts mid-tones where that would, leaving room for highlights
+    x = np.where(x <= 0.8, x, 0.8 + 0.2 * np.tanh((x - 0.8) / 0.6))               # fold the highlights into range
+    out = np.where(x <= 0.0031308, x * 12.92, 1.055 * np.clip(x, 0, 1) ** (1 / 2.4) - 0.055)
+    return Image.fromarray((np.clip(out, 0, 1) * 255.0 + 0.5).astype(np.uint8))
+
+
 def load_frames(path, max_seconds=None, fps=None):
     """A picture file as ([image], 0); a GIF or video as (frames, milliseconds per frame).
 
@@ -141,7 +169,9 @@ def load_frames(path, max_seconds=None, fps=None):
         # every frame as a small PPM picture on a pipe: the header of each says how big it is
         p = subprocess.run([ff, '-v', 'error', '-i', path, '-t', str(max_seconds), '-an',
                             '-vf', 'fps=1000/%d,scale=w=384:h=384:force_original_aspect_ratio=decrease' % ms,
+                            '-pix_fmt', 'rgb24',        # 10-bit video would otherwise come out as 16-bit pictures
                             '-f', 'image2pipe', '-vcodec', 'ppm', '-'], capture_output=True)
+        hdr = video_is_hlg(ff, path)
         data, frames, at = p.stdout, [], 0
         while data[at:at + 2] == b'P6':
             fields, i = [], at + 2
@@ -152,7 +182,10 @@ def load_frames(path, max_seconds=None, fps=None):
                 fields.append(int(data[i:j])); i = j
             i += 1
             w, h = fields[0], fields[1]
-            frames.append(Image.frombytes('RGB', (w, h), data[i:i + w * h * 3]))
+            if fields[2] != 255:
+                raise ValueError('unexpected video frame format')
+            f = Image.frombytes('RGB', (w, h), data[i:i + w * h * 3])
+            frames.append(hlg_to_srgb(f) if hdr else f)
             at = i + w * h * 3
         if not frames:
             raise ValueError('ffmpeg could not read it: ' + p.stderr.decode(errors='replace').strip()[:200])
