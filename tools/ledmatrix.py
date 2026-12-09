@@ -2,7 +2,7 @@
 """Talk to the led_matrix_driver board over USB.
 
   ledmatrix.py info                     firmware, photo count, settings
-  ledmatrix.py upload a.jpg b.png ...   crop to a square, shrink to 64x64, store and show
+  ledmatrix.py upload a.jpg b.heic dir  crop to a square, shrink to 64x64, store and show (folders are searched)
   ledmatrix.py list                     slots that hold a photo
   ledmatrix.py show N                   jump to slot N ("test" for the test pattern)
   ledmatrix.py delete N [N ...]         remove photos
@@ -64,9 +64,36 @@ class Board:
                     flip=flip, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
 
 
+IMAGE_TYPES = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.gif', '.bmp', '.tif', '.tiff', '.webp')
+
+
+def expand(paths):
+    """Files as given; folders become the pictures inside them."""
+    import os
+    out = []
+    for p in paths:
+        if os.path.isdir(p):
+            for root, _, names in sorted(os.walk(p)):
+                out += [os.path.join(root, n) for n in sorted(names) if n.lower().endswith(IMAGE_TYPES) and not n.startswith('.')]
+        else:
+            out.append(p)
+    return out
+
+
 def load(path):
+    import os, subprocess, tempfile
     from PIL import Image, ImageOps
-    im = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
+    try:
+        im = Image.open(path)
+        im.load()
+    except Exception:
+        # iPhone photos are usually HEIC, which Pillow cannot read; macOS's own converter can
+        tmp = os.path.join(tempfile.mkdtemp(), 'converted.jpg')
+        r = subprocess.run(['sips', '-s', 'format', 'jpeg', path, '--out', tmp], capture_output=True)
+        if r.returncode != 0 or not os.path.exists(tmp):
+            raise ValueError('not a picture this tool can read')
+        im = Image.open(tmp)
+    im = ImageOps.exif_transpose(im).convert('RGB')
     side = min(im.size)
     left, top = (im.width - side) // 2, (im.height - side) // 2
     im = im.crop((left, top, left + side, top + side)).resize((64, 64), Image.LANCZOS)
@@ -90,11 +117,22 @@ def main(a):
               'flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
         print('showing', 'the test pattern' if i['current'] is None else 'slot %d' % i['current'])
     elif c == 'upload':
-        for path in a[1:]:
-            t = time.time()
-            slot = struct.unpack('<H', b.cmd(WRITE, 0xFFFF, load(path)))[0]
-            print('%s -> slot %d (%.1f s)' % (path, slot, time.time() - t))
+        import os
+        done, skipped = 0, []
+        for path in expand(a[1:]):
+            try:
+                data = load(path)
+            except Exception as e:
+                skipped.append('%s (%s)' % (os.path.basename(path), e)); continue
+            slot = struct.unpack('<H', b.cmd(WRITE, 0xFFFF, data))[0]
+            print('%s -> slot %d' % (os.path.basename(path), slot))
+            done += 1
             time.sleep(0.4)                           # the board fades to the new photo before it listens again
+        print('%d photo%s uploaded.' % (done, '' if done == 1 else 's'))
+        if skipped:
+            print('Skipped: ' + '; '.join(skipped))
+        if not done:
+            sys.exit(1)
     elif c == 'live':
         b.cmd(LIVE, 0, load(a[1]))
     elif c == 'list':

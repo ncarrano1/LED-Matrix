@@ -25,6 +25,9 @@ only. With the firmware loaded:
 
     tools/.venv/bin/python tools/ledmatrix.py upload photo1.jpg photo2.png
 
+On a Mac, `tools/make_app.sh` builds a drag-and-drop app that does the
+same: drop photos on its icon.
+
 `ledmatrix.py` needs Python with `pyserial` and `Pillow`. Run it with no
 arguments for the other commands (brightness, time per photo, delete and
 so on). The USER button steps to the next photo.
