@@ -4,8 +4,9 @@
 #define H 64
 
 const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
-                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes" };
+                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol" };
 
+uint8_t fx_elapsed_frames = 1;
 static uint32_t rng_state = 0x1234567u;
 static uint32_t rnd(void)
 {
@@ -261,6 +262,7 @@ void effect_init(unsigned id, uint32_t seed)
     if (id == FX_FIRE) fire_init();
     else if (id == FX_PARTICLES) part_init();
     else if (id == FX_LIFE) life_init();
+    else if (id == FX_CAROL) carol_init();
     else xmas_init(id);
 }
 
@@ -269,5 +271,14 @@ void effect_frame(unsigned id, uint8_t *rgb)
     if (id == FX_FIRE) fire_frame(rgb);
     else if (id == FX_PARTICLES) part_frame(rgb);
     else if (id == FX_LIFE) life_frame(rgb);
+    else if (id == FX_CAROL) carol_frame(rgb);
     else xmas_frame(id, rgb);
+}
+
+/* Two of them tell a story with a beginning and an end, and should not be cut off part-way. */
+uint32_t effect_min_ms(unsigned id)
+{
+    if (id == FX_CAROL) return 40000u;          /* one full circuit of the flight */
+    if (id == FX_GREETING) return 13500u;       /* the whole message once */
+    return 0;
 }

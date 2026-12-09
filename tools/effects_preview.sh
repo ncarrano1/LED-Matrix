@@ -17,13 +17,13 @@ int main(int argc, char **argv)
     return 0;
 }
 C
-cc -O2 -I "$PRJ/firmware" -o "$T/fx" "$T/host.c" "$PRJ/firmware/effects.c" "$PRJ/firmware/effects_xmas.c"
+cc -O2 -I "$PRJ/firmware" -o "$T/fx" "$T/host.c" "$PRJ/firmware/effects.c" "$PRJ/firmware/effects_xmas.c" "$PRJ/firmware/effects_carol.c"
 "$PRJ/tools/.venv/bin/python" - "$T/fx" "$PRJ/docs/img/animations.png" <<'PY'
 import subprocess, sys
 from PIL import Image
 exe, out = sys.argv[1:3]
 picks = [60, 120, 180, 240, 300, 360]
-N = 11                                  # animations, in the order of the enum in effects.h
+N = 12                                  # animations, in the order of the enum in effects.h
 sheet = Image.new('RGB', (6 * 200 + 8, N * 200 + 8), (25, 25, 25))
 for i in range(N):
     d = subprocess.run([exe, str(i), str(max(picks) + 1)], capture_output=True).stdout

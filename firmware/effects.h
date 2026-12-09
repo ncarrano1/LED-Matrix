@@ -5,6 +5,7 @@
  * computer, which is how the pictures in docs/ were made (tools/effects_preview.sh). */
 enum { FX_FIRE, FX_PARTICLES, FX_LIFE,
        FX_TREE, FX_SNOW, FX_LIGHTS, FX_PEPPERMINT, FX_SLEIGH, FX_HEARTH, FX_GREETING, FX_SNOWFLAKES,       /* Christmas: effects_xmas.c */
+       FX_CAROL,                                                                            /* effects_carol.c */
        FX_COUNT };          /* the numbers are stored in flash: add new ones at the end */
 #define FX_FRAME_MS 33u
 extern const char *const effect_names[FX_COUNT];
@@ -17,4 +18,8 @@ void *fx_state(void);                               /* the one block of memory a
 uint32_t fx_rnd(void);
 void xmas_init(unsigned id);
 void xmas_frame(unsigned id, uint8_t *rgb);
+void carol_init(void);
+void carol_frame(uint8_t *rgb);
+extern uint8_t fx_elapsed_frames;                   /* set by the caller: 33 ms periods since the last frame (1 if on time) */
+uint32_t effect_min_ms(unsigned id);                /* shortest time worth showing it for, or 0 */
 #endif

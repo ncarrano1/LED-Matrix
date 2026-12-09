@@ -9,7 +9,7 @@
 #include "usb.h"
 #include "effects.h"
 
-#define FW_VERSION   0x0105u
+#define FW_VERSION   0x0106u
 
 /* ---- flash layout ----
  * 0x000000  settings (one sector)
@@ -39,7 +39,7 @@ static uint16_t clip_start[MAX_SLOTS], clip_count[MAX_SLOTS], clip_ms[MAX_SLOTS]
 static uint32_t clip_frames;                /* size of the clip area, in frames */
 /* clip being played */
 static uint8_t playing;
-static uint32_t play_frame, play_next, play_loops, frame_cost_ms;
+static uint32_t play_frame, play_next, play_loops, frame_cost_ms, fx_last;
 /* clip being received from the computer */
 static uint8_t receiving;
 static uint32_t rx_start, rx_count, rx_ms, rx_last;
@@ -232,7 +232,11 @@ static void show_slot(int s, int fade)
         playing = 1; play_frame = 1; play_loops = 0;
         play_next = ticks + clip_ms[s];
     }
-    if (s >= 0 && used[s] == EFFECT) { playing = 2; play_next = ticks + FX_FRAME_MS; }
+    if (s >= 0 && used[s] == EFFECT) {
+        playing = 2; play_next = ticks + FX_FRAME_MS; fx_last = ticks;
+        uint32_t least = effect_min_ms(clip_start[s]);          /* some animations tell a story: let it finish */
+        if (least > (uint32_t)cfg.interval_s * 1000u) next_change = ticks + least;
+    }
 }
 
 /* Called all the time from the main loop: shows the next frame of a clip when it is due. */
@@ -241,6 +245,9 @@ static void play_task(void)
     if (!playing || receiving || current < 0 || (int32_t)(ticks - play_next) < 0) return;
     uint32_t t0 = ticks;
     if (playing == 2) {                                                 /* a built-in animation draws its next frame */
+        uint32_t n = (t0 - fx_last + FX_FRAME_MS / 2u) / FX_FRAME_MS;   /* frame periods since the last one, for those that keep real time */
+        fx_elapsed_frames = (uint8_t)(n < 1u ? 1u : n > 4u ? 4u : n);
+        fx_last = t0;
         effect_frame(clip_start[current], cur);
         display_show(cur);
         frame_cost_ms = ticks - t0;

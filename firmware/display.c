@@ -100,22 +100,24 @@ void display_show(const uint8_t *rgb)
 {
     while (swap_request) { }                /* a previous picture is still waiting for the frame boundary */
     uint8_t (*dst)[H / 2][W] = buf[front ^ 1u];
-    for (unsigned p = 0; p < BITS; p++)
-        for (unsigned r = 0; r < H / 2; r++)
-            for (unsigned x = 0; x < W; x++) dst[p][r][x] = 0;
-    for (unsigned y = 0; y < H; y++) {
-        unsigned py = (flip & 2u) ? (H - 1 - y) : y;        /* physical row, 0 = top of the panel */
-        unsigned r = py & 31u;                              /* row address */
-        unsigned shift = py < H / 2 ? 3u : 0u;              /* upper half uses R1 G1 B1, lower half R2 G2 B2 */
-        for (unsigned x = 0; x < W; x++) {
-            /* with the panel as it sits in the stand, the byte clocked in first lands at the left edge,
-             * so no flip is needed; the flip setting is there for a panel mounted the other way up */
-            unsigned col = (flip & 1u) ? (W - 1 - x) : x;
-            const uint8_t *px = rgb + (y * W + x) * 3;
-            unsigned cr = lut[0][px[0]], cg = lut[1][px[1]], cb = lut[2][px[2]];
+    /* One byte in each bit plane holds a pixel from the upper half of the panel (R1 G1 B1) and the pixel 32
+     * rows below it (R2 G2 B2), so the two are handled together and each byte is written once.
+     * With the panel as it sits in the stand, the byte clocked in first lands at the left edge, so no flip
+     * is needed; the flip setting is there for a panel mounted the other way up. */
+    for (unsigned r = 0; r < H / 2; r++) {
+        unsigned yt = (flip & 2u) ? (H - 1 - r) : r, yb = (flip & 2u) ? (H / 2 - 1 - r) : r + H / 2;
+        const uint8_t *top = rgb + yt * W * 3, *bot = rgb + yb * W * 3;
+        for (unsigned col = 0; col < W; col++) {
+            unsigned x = (flip & 1u) ? (W - 1 - col) : col;
+            const uint8_t *t = top + x * 3, *b = bot + x * 3;
+            /* the three 10-bit colour values side by side in one word: blue, green, red from the bottom */
+            uint32_t wt = (uint32_t)lut[2][t[2]] | ((uint32_t)lut[1][t[1]] << 10) | ((uint32_t)lut[0][t[0]] << 20);
+            uint32_t wb = (uint32_t)lut[2][b[2]] | ((uint32_t)lut[1][b[1]] << 10) | ((uint32_t)lut[0][b[0]] << 20);
             for (unsigned p = 0; p < BITS; p++) {
-                unsigned bits = (((cr >> p) & 1u) << 2) | (((cg >> p) & 1u) << 1) | ((cb >> p) & 1u);
-                dst[p][r][col] |= (uint8_t)(bits << shift);
+                uint32_t a = (wt >> p) & 0x00100401u, c = (wb >> p) & 0x00100401u;     /* bit p of each colour */
+                a = (a | (a >> 9) | (a >> 18)) & 7u;                                    /* gathered into R G B */
+                c = (c | (c >> 9) | (c >> 18)) & 7u;
+                dst[p][r][col] = (uint8_t)((a << 3) | c);
             }
         }
     }

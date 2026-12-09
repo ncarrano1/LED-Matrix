@@ -16,6 +16,7 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `flash.c` | W25Q128 SPI flash driver |
 | `effects.c` | Built-in animations: fire, particles, Game of Life |
 | `effects_xmas.c` | Eight Christmas animations |
+| `effects_carol.c` | Scrooge's flight: a first-person flight through a Victorian city |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -99,6 +100,12 @@ on PB1, so the short pulses are exact.
 
 One refresh takes about 6.9 ms (about 144 per second).
 
+Turning a finished picture into the bit planes handles each pixel
+together with the one 32 rows below it, since the two share a byte in
+every plane, and writes each byte once. That takes a few milliseconds.
+(The first version set bits one pixel at a time and took about 19 ms,
+which limited every animation.)
+
 Brightness and colour balance scale the pixel values, not the pulse
 widths, so the pulses always keep their full width. Firmware 1.0 dimmed
 by shortening the pulses, which at 50 % left the darkest steps at
@@ -166,7 +173,7 @@ arrive.
 
 ## Built-in animations
 
-Eleven animations are drawn live by the board, pixel by pixel. Three
+Twelve animations are drawn live by the board, pixel by pixel. Three
 general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
 app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
@@ -191,12 +198,50 @@ Eight more are Christmas scenes, in `effects_xmas.c`:
 | `greeting` | "MERRY CHRISTMAS * HO HO HO" scrolling in snow-capped red and green letters |
 | `snowflakes` | Six-armed snow crystals in three sizes drifting down at different depths, glinting as they fall, over fine distant snow |
 
-`ledmatrix.py animation christmas` adds all eight; the app has a button
+`ledmatrix.py animation christmas` adds all eight and the flight; the app has a button
 for each and one for all.
 
 ![Christmas animations](../docs/img/christmas.png)
 
-All eleven run at 30 frames a second; a frame takes 23 to 31 ms on the board.
+### Scrooge's flight (`carol`, in `effects_carol.c`)
+
+The Ghost of Christmas Past pulls Scrooge by the hand over the rooftops
+and through the streets of an industrial-age English city, seen through
+Scrooge's eyes. One circuit takes 40 seconds: a dive into a street
+canyon past a church spire, a run along it between lit windows and gas
+lamps, a banked turn at the corner, a climb over snowy roofs with the
+moon, a far skyline and a smoking factory chimney, and back round.
+
+![Scrooge's flight](../docs/img/carol.png)
+
+The city is not stored anywhere. It is a rule: a street every 20 units,
+a building in every block, and a few numbers hashed from the block's
+position that decide its height, roof and kind (house, church, factory,
+open square). A handful of landmarks are placed on purpose along the
+route. The picture is made by walking outward from the eye in each of
+the 64 columns and asking the rule how high the city is at each step,
+the "voxel space" method of early 1990s flight games, with one addition:
+a step up in height is drawn as a wall with windows, not as more roof.
+Steps are short close by and lengthen with distance, where fog hides the
+coarseness. About 50 steps reach 135 units.
+
+On top of the city: gas lamps and factory smoke (hidden behind buildings
+using a per-pixel distance buffer), snow streaming outward from the
+point being flown toward, the ghost with its jet of light, robe, belt,
+holly sprig and trailing motes, and Scrooge's nightshirt sleeve and hand
+reaching up from the corner to the ghost's.
+
+The flight path is a closed smooth curve through 17 waypoints. The view
+turns to follow it, banks into turns and tips with dives and climbs.
+`tools/effects_preview.sh` builds this on a computer; the path was
+checked there to stay at least 5 units clear of every building.
+
+It keeps real time if frames run slow, and the slideshow lets it finish
+a circuit (40 s) before moving on, whatever the time per photo is set
+to. The scrolling greeting is likewise given time to finish its message.
+
+All twelve run at about 30 frames a second. On the board a frame of the
+flight takes 27 to 35 ms and the others 11 to 18 ms.
 The particle maths uses the STM32's floating-point unit, so the firmware
 is built with hard-float. All the animations share one 12 KiB block of
 memory, since only one runs at a time.
