@@ -384,7 +384,7 @@ $('send').onclick = async () => {
   busy = false; $('send').disabled = false;
   if (r.error) return say(r.error);
   if (r.job) { sending = cur.id; busy = true; $('send').disabled = true; $('prog').hidden = false; $('prog').value = 0; return; }
-  done(); refresh();
+  done(); refresh(true);
 };
 $('skip').onclick = () => { if (cur) { api('/forget/' + cur.id); done(); } };
 
@@ -403,24 +403,29 @@ for (const ev of ['dragleave', 'drop']) document.addEventListener(ev, e => { e.p
 document.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
 
 let settingsLoaded = false;
-async function refresh() {
+async function refresh(rebuild) {
   const b = await api('/board');
   if (b.error) { $('status').textContent = b.error; return; }
   $('status').textContent = 'Board connected. Firmware ' + b.version + '.';
   $('count').textContent = b.photos + ' of ' + b.slots + ' slots · clip space ' + Math.round(100 * b.clip_used / Math.max(1, b.clip_frames)) + ' % used';
   $('empty').hidden = b.used.length > 0;
   if (!settingsLoaded) { $('bright').value = b.brightness; $('brightv').textContent = b.brightness + ' %'; $('secs').value = b.interval; settingsLoaded = true; }
-  const grid = $('grid'), have = new Set([...grid.children].map(d => +d.dataset.slot));
-  for (const d of [...grid.children]) if (!b.used.includes(+d.dataset.slot)) d.remove();
+  // A slot number is reused after its photo is removed, so a thumbnail is only kept while nothing on this
+  // page has changed the board and the slot still holds the same kind of thing. The address of each
+  // picture is made unique, or the browser would show the one it remembers for that slot.
+  const grid = $('grid');
+  const kind = s => (b.clips || []).includes(s) ? 'clip' : (b.effects && b.effects[s]) || 'photo';
+  for (const d of [...grid.children]) if (rebuild || !b.used.includes(+d.dataset.slot) || d.dataset.kind !== kind(+d.dataset.slot)) d.remove();
+  const have = new Set([...grid.children].map(d => +d.dataset.slot));
   for (const s of b.used) {
     if (have.has(s)) continue;
-    const d = document.createElement('div'); d.className = 'ph'; d.dataset.slot = s;
-    const im = document.createElement('img'); im.alt = 'Photo in slot ' + s; im.title = 'Show on the panel'; im.src = url('/slot/' + s);
+    const d = document.createElement('div'); d.className = 'ph'; d.dataset.slot = s; d.dataset.kind = kind(s);
+    const im = document.createElement('img'); im.alt = 'Photo in slot ' + s; im.title = 'Show on the panel'; im.src = url('/slot/' + s, { n: Date.now() });
     im.onclick = async () => { await api('/do/show', { v: s }, { method: 'POST' }); refresh(); };
     const x = document.createElement('button'); x.textContent = '×'; x.title = 'Remove'; x.setAttribute('aria-label', 'Remove photo in slot ' + s);
-    x.onclick = async () => { const r = await api('/do/delete', { v: s }, { method: 'POST' }); if (r.error) say(r.error); refresh(); };
+    x.onclick = async () => { const r = await api('/do/delete', { v: s }, { method: 'POST' }); if (r.error) say(r.error); refresh(true); };
     const t = document.createElement('span'); t.textContent = 'Slot ' + s;
-    d.append(im, x, t);
+    d.append(im, x, t); d.style.order = s;
     if ((b.clips || []).includes(s)) { const c = document.createElement('div'); c.className = 'clip'; c.textContent = '▶ clip'; d.append(c); }
     if (b.effects && b.effects[s]) { const c = document.createElement('div'); c.className = 'clip'; c.textContent = '✦ ' + b.effects[s]; d.append(c); }
     grid.append(d);
@@ -430,7 +435,7 @@ async function refresh() {
 for (const btn of document.querySelectorAll('[data-fx]')) btn.onclick = async () => {
   say(''); btn.disabled = true;
   const r = await api('/do/effect', { v: btn.dataset.fx }, { method: 'POST' });
-  btn.disabled = false; if (r.error) say(r.error); refresh();
+  btn.disabled = false; if (r.error) say(r.error); refresh(true);
 };
 $('bright').oninput = e => { $('brightv').textContent = e.target.value + ' %'; };
 $('bright').onchange = async e => { const r = await api('/do/brightness', { v: e.target.value }, { method: 'POST' }); if (r.error) say(r.error); };
@@ -446,7 +451,7 @@ async function ping() {
       if (j.finished) {
         sending = null; busy = false; $('send').disabled = false; $('prog').hidden = true;
         if (j.error) say(j.error);
-        else { if (j.sent < j.total) say('Stored the first ' + j.sent + ' frames: the board ran out of clip space.'); done(); refresh(); }
+        else { if (j.sent < j.total) say('Stored the first ' + j.sent + ' frames: the board ran out of clip space.'); done(); refresh(true); }
       }
     }
     start();
