@@ -9,7 +9,7 @@
 #include "usb.h"
 #include "effects.h"
 
-#define FW_VERSION   0x0104u
+#define FW_VERSION   0x0105u
 
 /* ---- flash layout ----
  * 0x000000  settings (one sector)

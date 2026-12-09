@@ -4,7 +4,7 @@
 #define H 64
 
 const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
-                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting" };
+                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes" };
 
 static uint32_t rng_state = 0x1234567u;
 static uint32_t rnd(void)

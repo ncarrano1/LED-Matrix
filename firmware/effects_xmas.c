@@ -7,6 +7,7 @@
 #define NFLAKE 56
 #define NLIGHT 28
 #define NSPARK 24
+#define NCRYSTAL 22
 
 struct flake { float x, y, v; uint8_t phase, bright; };
 struct light { uint8_t x, y, colour, phase; };
@@ -19,6 +20,7 @@ typedef union {
     struct { uint8_t star[40][3]; float sx[NSPARK], sy[NSPARK]; uint8_t slife[NSPARK]; uint32_t t; } sleigh;
     struct { uint8_t heat[34][32]; uint16_t glow; uint32_t t; } hearth;
     struct { struct flake f[NFLAKE]; uint32_t t; } greet;
+    struct { struct flake dust[NFLAKE]; float x[NCRYSTAL], y[NCRYSTAL], v[NCRYSTAL]; uint8_t size[NCRYSTAL], phase[NCRYSTAL]; uint32_t t; } sf;
 } xstate;
 typedef char xstate_fits[sizeof(xstate) <= FX_STATE_BYTES ? 1 : -1];
 #define X ((xstate *)fx_state())
@@ -535,6 +537,58 @@ static void greet_frame(uint8_t *rgb)
     }
 }
 
+/* ================================================================ falling snowflakes */
+/* Three sizes of six-armed crystal, drawn as pixel art. Small ones are far away: dimmer and slower. */
+static const char *const crystal_s[5]  = { "#.#.#", ".###.", "#####", ".###.", "#.#.#" };
+static const char *const crystal_m[7]  = { "...#...", ".#.#.#.", "..###..", "#######", "..###..", ".#.#.#.", "...#..." };
+static const char *const crystal_l[11] = { ".....#.....", "...#.#.#...", "....###....", ".#...#...#.", "#.#..#..#.#", ".#########.",
+                                           "#.#..#..#.#", ".#...#...#.", "....###....", "...#.#.#...", ".....#....." };
+
+static void crystal_place(int i, int anywhere)
+{
+    static const uint8_t dim[3] = { 5, 7, 11 };
+    X->sf.size[i] = (uint8_t)(i < 4 ? 2 : i < 11 ? 1 : 0);              /* 4 large, 7 medium, 11 small */
+    X->sf.x[i] = frnd() * (float)(W + 8) - 4.0f;
+    X->sf.y[i] = anywhere ? frnd() * (float)(H + 12) - 12.0f : -(float)dim[X->sf.size[i]] - frnd() * 10.0f;
+    X->sf.v[i] = (0.10f + 0.07f * frnd()) * (float)(1 + X->sf.size[i]) + 0.05f;     /* nearer flakes fall faster */
+    X->sf.phase[i] = (uint8_t)fx_rnd();
+}
+
+static void sf_init(void)
+{
+    flakes_init(X->sf.dust, NFLAKE);
+    for (int i = 0; i < NCRYSTAL; i++) crystal_place(i, 1);
+    X->sf.t = 0;
+}
+
+static void sf_frame(uint8_t *rgb)
+{
+    static const char *const *const art[3] = { crystal_s, crystal_m, crystal_l };
+    static const uint8_t dim[3] = { 5, 7, 11 };
+    uint32_t t = X->sf.t++;
+    sky(rgb, 2, 6, 30, 14, 34, 78);
+    for (int x = 0; x < W; x++) {                      /* a drift of snow along the bottom */
+        int gy = 59 + isin((unsigned)(x * 3 + 20)) / 45 - isin((unsigned)(x * 7 + 100)) / 90;
+        for (int y = gy; y < H; y++) put(rgb, x, y, 214 + (y - gy) * 6, 226 + (y - gy) * 4, 248);
+    }
+    flakes_draw(X->sf.dust, NFLAKE, rgb, t);           /* fine snow in the distance */
+    for (int i = NCRYSTAL - 1; i >= 0; i--) {          /* small crystals first, so the big ones pass in front */
+        int s = X->sf.size[i], n = dim[s];
+        X->sf.y[i] += X->sf.v[i];
+        float sway = (float)isin(X->sf.phase[i] + t * (2u + (unsigned)s)) * (1.0f / 127.0f) * (1.5f + (float)s * 1.5f);
+        if (X->sf.y[i] > (float)H) crystal_place(i, 0);
+        int x0 = (int)(X->sf.x[i] + sway), y0 = (int)X->sf.y[i];
+        /* each crystal glints as it falls; the far ones are bluer and dimmer */
+        int shimmer = isin(X->sf.phase[i] * 3u + t * 5u);
+        int k = (s == 2 ? 215 : s == 1 ? 150 : 95) + shimmer * 40 / 127;
+        const char *const *rows = art[s];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+                if (rows[y][x] == '#') glow(rgb, x0 + x, y0 + y, s == 0 ? 190 : 235, s == 0 ? 215 : 245, 255, k);
+        if (s == 2) glow(rgb, x0 + 5, y0 + 5, 255, 255, 255, 120);     /* a bright heart */
+    }
+}
+
 /* ================================================================ */
 void xmas_init(unsigned id)
 {
@@ -545,6 +599,7 @@ void xmas_init(unsigned id)
     case FX_PEPPERMINT: mint_init(); break;
     case FX_SLEIGH:     sleigh_init(); break;
     case FX_HEARTH:     hearth_init(); break;
+    case FX_SNOWFLAKES: sf_init(); break;
     default:            greet_init(); break;
     }
 }
@@ -558,6 +613,7 @@ void xmas_frame(unsigned id, uint8_t *rgb)
     case FX_PEPPERMINT: mint_frame(rgb); break;
     case FX_SLEIGH:     sleigh_frame(rgb); break;
     case FX_HEARTH:     hearth_frame(rgb); break;
+    case FX_SNOWFLAKES: sf_frame(rgb); break;
     default:            greet_frame(rgb); break;
     }
 }
