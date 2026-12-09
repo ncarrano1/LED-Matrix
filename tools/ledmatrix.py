@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Talk to the led_matrix_driver board over USB.
+
+  ledmatrix.py info                     firmware, photo count, settings
+  ledmatrix.py upload a.jpg b.png ...   crop to a square, shrink to 64x64, store and show
+  ledmatrix.py list                     slots that hold a photo
+  ledmatrix.py show N                   jump to slot N ("test" for the test pattern)
+  ledmatrix.py delete N [N ...]         remove photos
+  ledmatrix.py clear                    remove every photo
+  ledmatrix.py interval SECONDS         time per photo
+  ledmatrix.py brightness PERCENT       0 to 100
+  ledmatrix.py flip none|x|y|xy         mirror the picture if it comes out the wrong way round
+  ledmatrix.py live a.jpg               show a picture for a minute without storing it
+  ledmatrix.py download N out.png       read a stored photo back
+
+Run it with the project's Python:  tools/.venv/bin/python tools/ledmatrix.py ...
+Needs pyserial and Pillow. The 5 V supply must be on: USB does not power the board.
+"""
+import struct, sys, time
+import serial
+from serial.tools import list_ports
+
+VID, PID = 0x1209, 0x0001
+IMG_BYTES = 64 * 64 * 3
+INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST = range(1, 10)
+ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room, or the flash chip did not accept the photo',
+          4: 'data damaged on the way'}
+
+
+def find_port():
+    ports = [p for p in list_ports.comports() if p.vid == VID and p.pid == PID]
+    if not ports:
+        sys.exit('No led_matrix_driver board found. Is the 5 V supply on and the USB cable a data cable?')
+    dev = ports[0].device
+    return dev.replace('/dev/tty.', '/dev/cu.')       # macOS: the cu. device does not wait for a modem signal
+
+
+class Board:
+    def __init__(self):
+        self.s = serial.Serial(find_port(), 115200, timeout=10)
+        self.s.reset_input_buffer()
+
+    def cmd(self, c, arg=0, payload=b''):
+        self.s.write(b'LM' + struct.pack('<BHHH', c, arg, len(payload), sum(payload) & 0xFFFF) + payload)
+        self.s.flush()
+        h = self.s.read(5)
+        if len(h) != 5 or h[:2] != b'lm':
+            sys.exit('The board did not answer (got %r).' % h)
+        status, n = h[2], h[3] | (h[4] << 8)
+        data = self.s.read(n)
+        if len(data) != n:
+            sys.exit('The board stopped answering part-way.')
+        if status:
+            sys.exit('The board refused: ' + ERRORS.get(status, 'error %d' % status))
+        return data
+
+    def info(self):
+        d = self.cmd(INFO)
+        v, nslots, used, interval, bright, flip = struct.unpack('<HHHHBB', d[:10])
+        cur = struct.unpack('<H', d[13:15])[0]
+        return dict(version='%d.%d' % (v >> 8, v & 255), slots=nslots, photos=used, interval=interval, brightness=bright,
+                    flip=flip, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
+
+
+def load(path):
+    from PIL import Image, ImageOps
+    im = ImageOps.exif_transpose(Image.open(path)).convert('RGB')
+    side = min(im.size)
+    left, top = (im.width - side) // 2, (im.height - side) // 2
+    im = im.crop((left, top, left + side, top + side)).resize((64, 64), Image.LANCZOS)
+    return im.tobytes()
+
+
+def used_slots(b):
+    return [i for i, v in enumerate(b.cmd(LIST)) if v]
+
+
+def main(a):
+    if not a or a[0] in ('-h', '--help', 'help'):
+        print(__doc__); return
+    b = Board()
+    c = a[0]
+    if c == 'info':
+        i = b.info()
+        print('firmware %(version)s, flash id %(flash_id)s' % i)
+        print('%(photos)d photos stored, room for %(slots)d' % i)
+        print('%(interval)d s per photo, brightness %(brightness)d %%' % i,
+              ', flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
+        print('showing', 'the test pattern' if i['current'] is None else 'slot %d' % i['current'])
+    elif c == 'upload':
+        for path in a[1:]:
+            t = time.time()
+            slot = struct.unpack('<H', b.cmd(WRITE, 0xFFFF, load(path)))[0]
+            print('%s -> slot %d (%.1f s)' % (path, slot, time.time() - t))
+            time.sleep(0.4)                           # the board fades to the new photo before it listens again
+    elif c == 'live':
+        b.cmd(LIVE, 0, load(a[1]))
+    elif c == 'list':
+        print('slots with a photo:', ' '.join(map(str, used_slots(b))) or 'none')
+    elif c == 'show':
+        b.cmd(SHOW, 0xFFFF if a[1] == 'test' else int(a[1]))
+    elif c == 'delete':
+        for s in a[1:]:
+            b.cmd(DELETE, int(s)); time.sleep(0.4)
+    elif c == 'clear':
+        b.cmd(CLEAR)
+    elif c == 'interval':
+        b.cmd(SET, 1, struct.pack('<H', int(a[1])))
+    elif c == 'brightness':
+        b.cmd(SET, 2, struct.pack('<H', int(a[1])))
+    elif c == 'flip':
+        b.cmd(SET, 3, struct.pack('<H', {'none': 0, 'x': 1, 'y': 2, 'xy': 3}[a[1]]))
+    elif c == 'download':
+        from PIL import Image
+        Image.frombytes('RGB', (64, 64), b.cmd(READ, int(a[1]))).save(a[2])
+    else:
+        sys.exit('Unknown command. Run with no arguments for help.')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])

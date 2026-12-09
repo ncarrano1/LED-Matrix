@@ -1,154 +1,305 @@
-/* led_matrix_driver test pattern firmware.
+/* led_matrix_driver firmware: shows photos stored in the on-board flash on a 64x64 HUB75 panel.
+ * Photos are uploaded over USB with tools/ledmatrix.py (the board appears as a serial port).
  *
- * Drives one 64x64 HUB75 panel (1/32 scan) by plain GPIO writes. Runs on the
- * internal 16 MHz oscillator, so it does not depend on the crystal, USB or flash.
- *
- * USER button: next pattern.   STAT LED: blinks about once a second while scanning.
- *
- * Pins (docs/pinmap.md):
- *   PA0 B2  PA1 G2  PA2 R2  PA3 B1  PA4 G1  PA5 R1   PA7 CLK
- *   PB0 LAT PB1 OE (low = LEDs on)   PB7 A  PB6 B  PB5 C  PB4 D  PB8 E
- *   PB3 status LED (high = on)       PA15 USER button (to ground)
+ * USER button: next photo.   STAT LED: slow blink = running, fast blink = talking to the computer.
  */
-#include <stdint.h>
+#include "hw.h"
+#include "display.h"
+#include "flash.h"
+#include "usb.h"
 
-#define REG(a)        (*(volatile uint32_t *)(a))
-#define RCC_AHB1ENR   REG(0x40023830u)
-#define GPIOA         0x40020000u
-#define GPIOB         0x40020400u
-#define MODER(p)      REG((p) + 0x00u)
-#define OSPEEDR(p)    REG((p) + 0x08u)
-#define PUPDR(p)      REG((p) + 0x0Cu)
-#define IDR(p)        REG((p) + 0x10u)
-#define BSRR(p)       REG((p) + 0x18u)
-#define SYST_CSR      REG(0xE000E010u)
-#define SYST_RVR      REG(0xE000E014u)
+#define FW_VERSION   0x0100u
 
-#define SET(n)        (1u << (n))
-#define CLR(n)        (1u << ((n) + 16))
+/* ---- flash layout: sector 0 settings, then one 16 KiB slot per photo ---- */
+#define CFG_MAGIC    0x31474643u            /* "CFG1" */
+#define IMG_MAGIC    0x31474D49u            /* "IMG1" */
+#define SLOT_BASE    0x4000u
+#define SLOT_SIZE    0x4000u
+#define SLOT_DATA    0x100u
+#define MAX_SLOTS    250u
 
-#define W 64
-#define H 64
-#define ON_TIME 60          /* how long each row pair is lit, in delay-loop turns. Larger = brighter, more current. */
+struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; };
+static struct settings cfg = { CFG_MAGIC, 10, 50, 1 };     /* 10 s per photo, 50 % brightness, mirrored left-right */
 
-enum { BLACK, BLUE, GREEN, CYAN, RED, MAGENTA, YELLOW, WHITE };     /* bit 2 = red, bit 1 = green, bit 0 = blue */
+static uint32_t nslots, flash_id;
+static uint8_t used[MAX_SLOTS];
+static uint8_t cur[IMG_BYTES], nxt[IMG_BYTES], mix[IMG_BYTES], rx[IMG_BYTES];
+static int current = -1;                    /* slot on screen, -1 = test pattern */
+static uint32_t next_change, hold_until, usb_seen;
 
-static volatile uint32_t ticks;                 /* milliseconds */
+volatile uint32_t ticks;
 void SysTick_Handler(void) { ticks++; }
+void delay_ms(uint32_t ms) { uint32_t t0 = ticks; while (ticks - t0 < ms) { } }
 
-static void delay(volatile uint32_t n) { while (n--) { } }
-
-/* ---- patterns: colour of pixel (x, y); x = 0 at the left, y = 0 at the top, seen from the front ---- */
-static const uint8_t bars[8] = { WHITE, YELLOW, CYAN, GREEN, MAGENTA, RED, BLUE, BLACK };
-
-static uint8_t pixel(unsigned pattern, unsigned x, unsigned y)
+static int clock_init(void)
 {
-    switch (pattern) {
-    case 0:  return bars[x / 8];                                    /* eight colour bars */
-    case 1:  return RED;
-    case 2:  return GREEN;
-    case 3:  return BLUE;
-    case 4:  return WHITE;
-    case 5:  return ((x / 8) ^ (y / 8)) & 1 ? WHITE : BLACK;        /* 8-pixel checkerboard */
-    case 6:                                                         /* orientation: border, red block top-left, green top-right, blue bottom-left */
-        if (x < 8 && y < 8) return RED;
-        if (x >= W - 8 && y < 8) return GREEN;
-        if (x < 8 && y >= H - 8) return BLUE;
-        if (x == 0 || y == 0 || x == W - 1 || y == H - 1) return WHITE;
-        return BLACK;
-    default: return (y == x || y == ((x + 32) & 63)) ? YELLOW : BLACK; /* two diagonals: every row and column address is used once */
+    /* 8 MHz crystal -> PLL -> 96 MHz system clock, 48 MHz for USB. Falls back to the internal oscillator. */
+    int hse = 0;
+    RCC_CR |= 1u << 16;
+    for (uint32_t i = 0; i < 400000u; i++) if (RCC_CR & (1u << 17)) { hse = 1; break; }
+    FLASH_ACR = 3u | (7u << 8);             /* 3 wait states, prefetch and caches */
+    RCC_PLLCFGR = (hse ? 4u | (1u << 22) : 8u) | (96u << 6) | (0u << 16) | (4u << 24);
+    RCC_CR |= 1u << 24;
+    while (!(RCC_CR & (1u << 25))) { }
+    RCC_CFGR = (RCC_CFGR & ~((7u << 10) | 3u)) | (4u << 10) | 2u;       /* APB1 = 48 MHz, switch to the PLL */
+    while ((RCC_CFGR & (3u << 2)) != (2u << 2)) { }
+    return hse;
+}
+
+static void led(int on) { BSRR(GPIOB) = on ? SET(3) : CLR(3); }
+static int button(void) { return !(IDR(GPIOA) & (1u << 15)); }
+
+/* ---- photo store ---- */
+static uint32_t slot_addr(unsigned s) { return SLOT_BASE + s * SLOT_SIZE; }
+
+static void store_scan(void)
+{
+    uint32_t size = flash_size();
+    nslots = size > SLOT_BASE ? (size - SLOT_BASE) / SLOT_SIZE : 0;
+    if (nslots > MAX_SLOTS) nslots = MAX_SLOTS;
+    for (unsigned s = 0; s < nslots; s++) {
+        uint32_t m;
+        flash_read(slot_addr(s), (uint8_t *)&m, 4);
+        used[s] = (m == IMG_MAGIC);
+    }
+    struct settings c;
+    if (nslots) {
+        flash_read(0, (uint8_t *)&c, sizeof c);
+        if (c.magic == CFG_MAGIC && c.brightness <= 100 && c.interval_s) cfg = c;
     }
 }
-#define PATTERNS 8
 
-/* one byte per column for each row pair: bits 5..0 = R1 G1 B1 R2 G2 B2, ready to write to port A */
-static uint8_t frame[H / 2][W];
-
-static void render(unsigned pattern)
+static void settings_save(void)
 {
-    for (unsigned r = 0; r < H / 2; r++)
+    if (!nslots) return;
+    flash_erase_sector(0);
+    flash_write(0, (const uint8_t *)&cfg, sizeof cfg);
+}
+
+static void settings_apply(void)
+{
+    display_set_brightness((uint8_t)((unsigned)cfg.brightness * 255u / 100u));
+    display_set_flip(cfg.flip);
+}
+
+static unsigned store_count(void) { unsigned n = 0; for (unsigned s = 0; s < nslots; s++) n += used[s]; return n; }
+
+static int store_write(unsigned s, const uint8_t *img)
+{
+    if (s >= nslots) return -1;
+    uint32_t a = slot_addr(s), m = IMG_MAGIC, check;
+    used[s] = 0;
+    for (uint32_t o = 0; o < SLOT_SIZE; o += 4096u) flash_erase_sector(a + o);
+    flash_write(a + SLOT_DATA, img, IMG_BYTES);
+    flash_write(a, (const uint8_t *)&m, 4);     /* the marker goes in last: a half-written photo is never shown */
+    flash_read(a, (uint8_t *)&check, 4);
+    if (check != IMG_MAGIC) return -1;
+    used[s] = 1;
+    return 0;
+}
+
+static void store_delete(unsigned s)
+{
+    if (s < nslots && used[s]) { flash_erase_sector(slot_addr(s)); used[s] = 0; }
+}
+
+/* ---- pictures ---- */
+static void test_pattern(uint8_t *img)
+{
+    static const uint8_t bars[8][3] = { {255,255,255}, {255,255,0}, {0,255,255}, {0,255,0}, {255,0,255}, {255,0,0}, {0,0,255}, {0,0,0} };
+    for (unsigned y = 0; y < H; y++)
         for (unsigned x = 0; x < W; x++) {
-            uint8_t top = pixel(pattern, x, r), bot = pixel(pattern, x, r + H / 2);
-            frame[r][x] = (uint8_t)((top << 3) | bot);              /* RGB order matches PA5..PA3 and PA2..PA0 */
+            uint8_t *p = img + (y * W + x) * 3;
+            if (y < 48) { p[0] = bars[x / 8][0]; p[1] = bars[x / 8][1]; p[2] = bars[x / 8][2]; }
+            else if (y < 56) { p[0] = p[1] = p[2] = (uint8_t)(x * 4 + 3); }                    /* grey ramp */
+            else { p[0] = x < 21 ? (uint8_t)(x * 12) : 0; p[1] = (x >= 21 && x < 42) ? (uint8_t)((x - 21) * 12) : 0; p[2] = x >= 42 ? (uint8_t)((x - 42) * 11) : 0; }
         }
+    /* a red block in the top-left corner shows which way up the picture is */
+    for (unsigned y = 0; y < 4; y++) for (unsigned x = 0; x < 4; x++) { uint8_t *p = img + (y * W + x) * 3; p[0] = 255; p[1] = 0; p[2] = 0; }
 }
 
-static inline void clock_pulse(void) { BSRR(GPIOA) = SET(7); BSRR(GPIOA) = SET(7); BSRR(GPIOA) = CLR(7); }
-
-/* Some 64x64 panels use FM6126A-type driver chips, which stay dark until two control registers are
- * written. The sequence is ordinary shifted data with LAT held high for the last 12 (then 13) clocks;
- * panels with plain shift-register drivers ignore it. */
-static void fm6126_init(void)
+static void transition(int fade)
 {
-    static const uint16_t reg[2] = { 0x7FFF, 0x0040 };
-    static const uint8_t latch_clocks[2] = { 12, 13 };
-    for (unsigned k = 0; k < 2; k++) {
-        BSRR(GPIOB) = CLR(0);
-        for (unsigned i = 0; i < W; i++) {
-            unsigned bit = (reg[k] >> (15 - (i % 16))) & 1;
-            BSRR(GPIOA) = bit ? 0x3Fu : (0x3Fu << 16);
-            if (i > (unsigned)(W - latch_clocks[k])) BSRR(GPIOB) = SET(0);
-            clock_pulse();
+    if (fade) {
+        for (unsigned k = 1; k < 12; k++) {
+            for (unsigned i = 0; i < IMG_BYTES; i++) mix[i] = (uint8_t)((cur[i] * (12u - k) + nxt[i] * k) / 12u);
+            display_show(mix);
+            delay_ms(15);
         }
-        BSRR(GPIOB) = CLR(0);
+    }
+    display_show(nxt);
+    for (unsigned i = 0; i < IMG_BYTES; i++) cur[i] = nxt[i];
+}
+
+static void show_slot(int s, int fade)
+{
+    if (s >= 0 && (unsigned)s < nslots && used[s]) flash_read(slot_addr((unsigned)s) + SLOT_DATA, nxt, IMG_BYTES);
+    else { test_pattern(nxt); s = -1; }
+    current = s;
+    transition(fade);
+    next_change = ticks + (uint32_t)cfg.interval_s * 1000u;
+}
+
+static int next_slot(int from)
+{
+    for (unsigned k = 1; k <= nslots; k++) {
+        unsigned s = (unsigned)(from + (int)k) % nslots;
+        if (used[s]) return (int)s;
+    }
+    return -1;
+}
+
+/* ---- commands from the computer ----
+ * request:  'L' 'M' cmd arg(2) len(2) sum(2) payload[len]     sum = 16-bit sum of the payload bytes
+ * reply:    'l' 'm' status len(2) payload[len]                status 0 = ok                           */
+enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST };
+
+static void reply(uint8_t status, const uint8_t *payload, unsigned len)
+{
+    uint8_t h[5] = { 'l', 'm', status, (uint8_t)len, (uint8_t)(len >> 8) };
+    if (usb_write(h, 5) == 0 && len) usb_write(payload, len);
+}
+
+static void put16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); }
+
+static void execute(unsigned cmd, unsigned arg, unsigned len)
+{
+    uint8_t out[16];
+    switch (cmd) {
+    case CMD_INFO:
+        put16(out, FW_VERSION); put16(out + 2, nslots); put16(out + 4, store_count()); put16(out + 6, cfg.interval_s);
+        out[8] = cfg.brightness; out[9] = cfg.flip;
+        out[10] = (uint8_t)(flash_id >> 16); out[11] = (uint8_t)(flash_id >> 8); out[12] = (uint8_t)flash_id;
+        put16(out + 13, (unsigned)(current < 0 ? 0xFFFF : current));
+        reply(0, out, 15);
+        break;
+    case CMD_WRITE: {
+        if (len != IMG_BYTES) { reply(2, 0, 0); break; }
+        unsigned s = arg;
+        if (s == 0xFFFFu) { for (s = 0; s < nslots && used[s]; s++) { } }
+        if (s >= nslots || store_write(s, rx)) { reply(3, 0, 0); break; }
+        put16(out, s); reply(0, out, 2);
+        show_slot((int)s, 1);
+        break; }
+    case CMD_DELETE:
+        store_delete(arg); reply(0, 0, 0);
+        if (current == (int)arg) show_slot(next_slot(current), 1);
+        break;
+    case CMD_CLEAR:
+        for (unsigned s = 0; s < nslots; s++) store_delete(s);
+        reply(0, 0, 0);
+        show_slot(-1, 1);
+        break;
+    case CMD_SET: {
+        unsigned v = len >= 2 ? (unsigned)(rx[0] | (rx[1] << 8)) : 0;
+        if (arg == 1 && v >= 1 && v <= 3600) cfg.interval_s = (uint16_t)v;
+        else if (arg == 2 && v <= 100) cfg.brightness = (uint8_t)v;
+        else if (arg == 3 && v <= 3) cfg.flip = (uint8_t)v;
+        else { reply(2, 0, 0); break; }
+        settings_apply();
+        settings_save();
+        reply(0, 0, 0);
+        for (unsigned i = 0; i < IMG_BYTES; i++) nxt[i] = cur[i];
+        transition(0);                      /* redraw with the new setting */
+        next_change = ticks + (uint32_t)cfg.interval_s * 1000u;
+        break; }
+    case CMD_SHOW:
+        reply(0, 0, 0);
+        show_slot(arg == 0xFFFFu ? -1 : (int)arg, 1);
+        break;
+    case CMD_LIVE:
+        if (len != IMG_BYTES) { reply(2, 0, 0); break; }
+        reply(0, 0, 0);
+        for (unsigned i = 0; i < IMG_BYTES; i++) nxt[i] = rx[i];
+        transition(0);
+        hold_until = ticks + 60000u;        /* stay on this picture for a minute, or until the button */
+        break;
+    case CMD_READ:
+        if (arg >= nslots || !used[arg]) { reply(3, 0, 0); break; }
+        flash_read(slot_addr(arg) + SLOT_DATA, rx, IMG_BYTES);
+        reply(0, rx, IMG_BYTES);
+        break;
+    case CMD_LIST:
+        reply(0, used, nslots);             /* one byte per slot: 1 = holds a photo */
+        break;
+    default:
+        reply(1, 0, 0);
     }
 }
 
-static void scan(void)
+static void usb_task(void)
 {
-    for (unsigned r = 0; r < H / 2; r++) {
-        const uint8_t *p = frame[r];
-        for (unsigned x = 0; x < W; x++) {
-            uint32_t v = p[x];
-            BSRR(GPIOA) = v | ((~v & 0x3Fu) << 16);                /* six data lines in one write */
-            clock_pulse();
-        }
-        BSRR(GPIOB) = SET(1);                                       /* LEDs off while the row changes */
-        /* row address: A = PB7, B = PB6, C = PB5, D = PB4, E = PB8 */
-        uint32_t a = ((r & 1) << 7) | ((r & 2) << 5) | ((r & 4) << 3) | ((r & 8) << 1) | ((r & 16) << 4);
-        BSRR(GPIOB) = a | ((~a & 0x1F0u) << 16);
-        BSRR(GPIOB) = SET(0); BSRR(GPIOB) = SET(0); BSRR(GPIOB) = CLR(0);   /* latch */
-        BSRR(GPIOB) = CLR(1);                                       /* LEDs on */
-        delay(ON_TIME);
-        BSRR(GPIOB) = SET(1);
+    static uint8_t hdr[9];
+    static unsigned have, got;
+    static uint32_t last;
+    uint8_t b;
+
+    if (have && ticks - last > 2000u) have = got = 0;       /* half a message and then silence: start over */
+    while (have < 9 && usb_read(&b, 1)) {
+        last = ticks; usb_seen = ticks;
+        if ((have == 0 && b != 'L') || (have == 1 && b != 'M')) { have = 0; continue; }
+        hdr[have++] = b;
+        got = 0;
     }
+    if (have < 9) return;
+    unsigned cmd = hdr[2], arg = hdr[3] | (hdr[4] << 8), len = hdr[5] | (hdr[6] << 8), sum = hdr[7] | (hdr[8] << 8);
+    if (len > IMG_BYTES) { have = 0; reply(2, 0, 0); return; }
+    if (got < len) {
+        uint32_t n = usb_read(rx + got, len - got);
+        if (n) { got += n; last = ticks; usb_seen = ticks; }
+        if (got < len) return;
+    }
+    unsigned s = 0;
+    for (unsigned i = 0; i < len; i++) s += rx[i];
+    have = got = 0;
+    if ((s & 0xFFFFu) != sum) { reply(4, 0, 0); return; }
+    execute(cmd, arg, len);
 }
 
 int main(void)
 {
-    RCC_AHB1ENR |= 3u;                                              /* clocks for ports A and B */
-    (void)RCC_AHB1ENR;
-
-    BSRR(GPIOB) = SET(1) | CLR(0) | CLR(3) | (0x1F0u << 16);        /* OE high (dark) before the pin becomes an output */
-    BSRR(GPIOA) = 0xBFu << 16;
-
-    /* Port A: PA0-5 and PA7 outputs, PA15 input with pull-up. PA13/PA14 (SWD) are left alone. */
-    MODER(GPIOA)   = (MODER(GPIOA) & ~(0x0FFFu | (3u << 14) | (3u << 30))) | 0x0555u | (1u << 14);
-    OSPEEDR(GPIOA) = (OSPEEDR(GPIOA) & ~(0x0FFFu | (3u << 14))) | 0x0555u | (1u << 14);     /* medium edge speed */
-    PUPDR(GPIOA)   = (PUPDR(GPIOA) & ~(3u << 30)) | (1u << 30);
-    /* Port B: PB0, PB1, PB3..PB8 outputs. PB3 and PB4 are JTAG pins after reset; making them outputs releases them. */
-    MODER(GPIOB)   = (MODER(GPIOB) & ~(0x0Fu | (0x0FFFu << 6))) | 0x05u | (0x0555u << 6);
-    OSPEEDR(GPIOB) = (OSPEEDR(GPIOB) & ~(0x0Fu | (0x0FFFu << 6))) | 0x05u | (0x0155u << 8);
-    PUPDR(GPIOB)  &= ~(0x0Fu | (0x0FFFu << 6));
-
-    SYST_RVR = 16000u - 1;                                          /* 1 ms at 16 MHz */
+    int hse = clock_init();
+    SYST_RVR = 96000u - 1u;
+    SHPR_SYSTICK = 0x20;
     SYST_CSR = 7u;
 
-    unsigned pattern = 0;
-    render(pattern);
-    fm6126_init();
+    RCC_AHB1ENR |= 3u;
+    (void)RCC_AHB1ENR;
+    /* PB3 status LED output (a JTAG pin after reset), PA15 USER button input with pull-up */
+    MODER(GPIOB) = (MODER(GPIOB) & ~(3u << 6)) | (1u << 6);
+    OSPEEDR(GPIOB) &= ~(3u << 6);
+    PUPDR(GPIOB) &= ~(3u << 6);
+    MODER(GPIOA) &= ~(3u << 30);
+    PUPDR(GPIOA) = (PUPDR(GPIOA) & ~(3u << 30)) | (1u << 30);
 
-    uint32_t pressed_at = 0;
+    display_init();
+    flash_id = flash_init();
+    store_scan();
+    settings_apply();
+    usb_init();
+    (void)hse;
+
+    show_slot(next_slot(-1 + (int)nslots), 0);
+
     int was_down = 0;
+    uint32_t pressed_at = 0;
     for (;;) {
-        scan();
-        if (ticks & 512u) BSRR(GPIOB) = SET(3); else BSRR(GPIOB) = CLR(3);
-        int down = !(IDR(GPIOA) & (1u << 15));
-        if (down && !was_down && ticks - pressed_at > 200u) {      /* new press, 200 ms debounce */
+        usb_task();
+
+        int down = button();
+        if (down && !was_down && ticks - pressed_at > 200u) {
             pressed_at = ticks;
-            pattern = (pattern + 1) % PATTERNS;
-            render(pattern);
+            hold_until = 0;
+            show_slot(next_slot(current < 0 ? (int)nslots - 1 : current), 1);
         }
         was_down = down;
+
+        if ((int32_t)(ticks - next_change) >= 0 && (int32_t)(ticks - hold_until) >= 0) {
+            int n = next_slot(current < 0 ? (int)nslots - 1 : current);
+            if (n != current) show_slot(n, 1);
+            else next_change = ticks + (uint32_t)cfg.interval_s * 1000u;
+        }
+
+        led(ticks - usb_seen < 300u ? (ticks >> 6) & 1u : (ticks >> 9) & 1u);
     }
 }
