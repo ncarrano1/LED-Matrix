@@ -10,6 +10,12 @@
   ledmatrix.py interval SECONDS         time per photo
   ledmatrix.py brightness PERCENT       0 to 100
   ledmatrix.py flip none|x|y|xy         mirror the picture if it comes out the wrong way round
+  ledmatrix.py balance R G B            strength of each colour, 1 to 100 (100 100 100 = no change)
+  ledmatrix.py compare a.jpg            store the same photo in every style, to compare on the panel
+  ledmatrix.py preview a.jpg out.png    the same comparison as a picture file, without the board
+
+Put --style natural|plain|vivid|soft first to choose how photos are converted (default natural):
+  ledmatrix.py --style vivid upload a.jpg
   ledmatrix.py live a.jpg               show a picture for a minute without storing it
   ledmatrix.py download N out.png       read a stored photo back
   ledmatrix.py dfu                      restart the board into its USB loader, ready for a firmware update
@@ -60,8 +66,9 @@ class Board:
         d = self.cmd(INFO)
         v, nslots, used, interval, bright, flip = struct.unpack('<HHHHBB', d[:10])
         cur = struct.unpack('<H', d[13:15])[0]
+        bal = tuple(d[15:18]) if len(d) >= 18 else (100, 100, 100)
         return dict(version='%d.%d' % (v >> 8, v & 255), slots=nslots, photos=used, interval=interval, brightness=bright,
-                    flip=flip, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
+                    flip=flip, balance=bal, flash_id='%02X%02X%02X' % tuple(d[10:13]), current=None if cur == 0xFFFF else cur)
 
 
 IMAGE_TYPES = ('.jpg', '.jpeg', '.png', '.heic', '.heif', '.gif', '.bmp', '.tif', '.tiff', '.webp')
@@ -80,9 +87,22 @@ def expand(paths):
     return out
 
 
-def load(path):
+STYLES = ('natural', 'plain', 'vivid', 'soft')
+STYLE = 'natural'
+
+
+def load(path, style=None):
+    """Read a picture, crop it to a centred square, shrink it to 64x64. Returns 12288 bytes of sRGB.
+
+    plain    straight shrink (what firmware 1.0 uploads looked like)
+    natural  shrink in linear light, so bright details keep their weight, then sharpen slightly (default)
+    vivid    natural, with more contrast and colour
+    soft     natural, without the sharpening and with a little less colour
+    """
     import os, subprocess, tempfile
-    from PIL import Image, ImageOps
+    import numpy as np
+    from PIL import Image, ImageOps, ImageFilter, ImageEnhance
+    style = style or STYLE
     try:
         im = Image.open(path)
         im.load()
@@ -96,7 +116,24 @@ def load(path):
     im = ImageOps.exif_transpose(im).convert('RGB')
     side = min(im.size)
     left, top = (im.width - side) // 2, (im.height - side) // 2
-    im = im.crop((left, top, left + side, top + side)).resize((64, 64), Image.LANCZOS)
+    im = im.crop((left, top, left + side, top + side))
+    if style == 'plain':
+        return im.resize((64, 64), Image.LANCZOS).tobytes()
+    if side > 1024:                                   # plenty for a 64x64 result, and keeps the next step quick
+        im = im.resize((1024, 1024), Image.BOX)
+    # average the light itself, not the sRGB code values: otherwise small bright things come out too dark
+    a = np.asarray(im, dtype=np.float32) / 255.0
+    lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
+    chans = [np.asarray(Image.fromarray(np.ascontiguousarray(lin[:, :, c])).resize((64, 64), Image.LANCZOS)) for c in range(3)]
+    lin = np.clip(np.stack(chans, axis=2), 0.0, 1.0)
+    a = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
+    im = Image.fromarray((np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8))
+    if style != 'soft':
+        im = im.filter(ImageFilter.UnsharpMask(radius=0.7, percent=60 if style == 'natural' else 90, threshold=0))
+    if style == 'vivid':
+        im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.15)).enhance(1.25)
+    if style == 'soft':
+        im = ImageEnhance.Color(im).enhance(0.85)
     return im.tobytes()
 
 
@@ -105,16 +142,20 @@ def used_slots(b):
 
 
 def main(a):
+    global STYLE
+    if len(a) >= 2 and a[0] == '--style' and a[1] in STYLES:
+        STYLE = a[1]; a = a[2:]
     if not a or a[0] in ('-h', '--help', 'help'):
         print(__doc__); return
-    b = Board()
     c = a[0]
+    b = None if c == 'preview' else Board()
     if c == 'info':
         i = b.info()
         print('firmware %(version)s, flash id %(flash_id)s' % i)
         print('%(photos)d photos stored, room for %(slots)d' % i)
         print('%(interval)d s per photo, brightness %(brightness)d %%,' % i,
               'flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
+        print('colour balance: red %d %%, green %d %%, blue %d %%' % i['balance'])
         print('showing', 'the test pattern' if i['current'] is None else 'slot %d' % i['current'])
     elif c == 'upload':
         import os
@@ -153,6 +194,23 @@ def main(a):
     elif c == 'download':
         from PIL import Image
         Image.frombytes('RGB', (64, 64), b.cmd(READ, int(a[1]))).save(a[2])
+    elif c == 'balance':
+        r, g, bl = (int(x) for x in a[1:4])
+        b.cmd(SET, 4, bytes([r, g, bl]))
+    elif c == 'compare':
+        for st in STYLES:
+            slot = struct.unpack('<H', b.cmd(WRITE, 0xFFFF, load(a[1], st)))[0]
+            print('%-8s -> slot %d' % (st, slot))
+            time.sleep(0.4)
+        print('Step through them with the USER button, or "show N".')
+    elif c == 'preview':
+        from PIL import Image
+        sheet = Image.new('RGB', (64 * len(STYLES) * 6, 64 * 6))
+        for k, st in enumerate(STYLES):
+            sheet.paste(Image.frombytes('RGB', (64, 64), load(a[1], st)).resize((384, 384), Image.NEAREST), (384 * k, 0))
+        sheet.save(a[2])
+        print('left to right:', ', '.join(STYLES))
+        return
     elif c == 'diag':
         d = b.cmd(DIAG)
         print('flash status registers: %02X %02X %02X; crystal %s' % (d[0], d[1], d[2], 'running' if d[3] else 'NOT running'))

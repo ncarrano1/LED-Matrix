@@ -8,7 +8,7 @@
 #include "flash.h"
 #include "usb.h"
 
-#define FW_VERSION   0x0100u
+#define FW_VERSION   0x0101u
 
 /* ---- flash layout: sector 0 settings, then one 16 KiB slot per photo ---- */
 #define CFG_MAGIC    0x31474643u            /* "CFG1" */
@@ -18,8 +18,9 @@
 #define SLOT_DATA    0x100u
 #define MAX_SLOTS    250u
 
-struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; };
-static struct settings cfg = { CFG_MAGIC, 10, 50, 0 };     /* 10 s per photo, 50 % brightness, no mirroring */
+struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; uint8_t balance[3]; uint8_t spare; };
+/* 10 s per photo, 50 % brightness, no mirroring, all three colours at full strength */
+static struct settings cfg = { CFG_MAGIC, 10, 50, 0, { 100, 100, 100 }, 0 };
 
 static uint32_t nslots, flash_id;
 static uint8_t used[MAX_SLOTS];
@@ -65,7 +66,11 @@ static void store_scan(void)
     struct settings c;
     if (nslots) {
         flash_read(0, (uint8_t *)&c, sizeof c);
-        if (c.magic == CFG_MAGIC && c.brightness <= 100 && c.interval_s) cfg = c;
+        if (c.magic == CFG_MAGIC && c.brightness <= 100 && c.interval_s) {
+            /* settings saved by firmware 1.0 have no colour balance: the bytes read back as erased flash */
+            for (unsigned k = 0; k < 3; k++) if (c.balance[k] > 100 || c.balance[k] == 0) c.balance[k] = 100;
+            cfg = c;
+        }
     }
 }
 
@@ -78,7 +83,8 @@ static void settings_save(void)
 
 static void settings_apply(void)
 {
-    display_set_brightness((uint8_t)((unsigned)cfg.brightness * 255u / 100u));
+    display_set_brightness(cfg.brightness);
+    display_set_balance(cfg.balance[0], cfg.balance[1], cfg.balance[2]);
     display_set_flip(cfg.flip);
 }
 
@@ -111,7 +117,8 @@ static void test_pattern(uint8_t *img)
         for (unsigned x = 0; x < W; x++) {
             uint8_t *p = img + (y * W + x) * 3;
             if (y < 48) { p[0] = bars[x / 8][0]; p[1] = bars[x / 8][1]; p[2] = bars[x / 8][2]; }
-            else if (y < 56) { p[0] = p[1] = p[2] = (uint8_t)(x * 4 + 3); }                    /* grey ramp */
+            else if (y < 52) { p[0] = p[1] = p[2] = (uint8_t)(x * 4 + 3); }                    /* grey ramp, full range */
+            else if (y < 56) { p[0] = p[1] = p[2] = (uint8_t)x; }                              /* the darkest quarter, stretched */
             else { p[0] = x < 21 ? (uint8_t)(x * 12) : 0; p[1] = (x >= 21 && x < 42) ? (uint8_t)((x - 21) * 12) : 0; p[2] = x >= 42 ? (uint8_t)((x - 42) * 11) : 0; }
         }
     /* a red block in the top-left corner shows which way up the picture is */
@@ -164,14 +171,15 @@ static void put16(uint8_t *p, unsigned v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(
 
 static void execute(unsigned cmd, unsigned arg, unsigned len)
 {
-    uint8_t out[16];
+    uint8_t out[20];
     switch (cmd) {
     case CMD_INFO:
         put16(out, FW_VERSION); put16(out + 2, nslots); put16(out + 4, store_count()); put16(out + 6, cfg.interval_s);
         out[8] = cfg.brightness; out[9] = cfg.flip;
         out[10] = (uint8_t)(flash_id >> 16); out[11] = (uint8_t)(flash_id >> 8); out[12] = (uint8_t)flash_id;
         put16(out + 13, (unsigned)(current < 0 ? 0xFFFF : current));
-        reply(0, out, 15);
+        out[15] = cfg.balance[0]; out[16] = cfg.balance[1]; out[17] = cfg.balance[2];
+        reply(0, out, 18);
         break;
     case CMD_WRITE: {
         if (len != IMG_BYTES) { reply(2, 0, 0); break; }
@@ -196,6 +204,9 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         if (arg == 1 && v >= 1 && v <= 3600) cfg.interval_s = (uint16_t)v;
         else if (arg == 2 && v <= 100) cfg.brightness = (uint8_t)v;
         else if (arg == 3 && v <= 3) cfg.flip = (uint8_t)v;
+        else if (arg == 4 && len >= 3 && rx[0] && rx[0] <= 100 && rx[1] && rx[1] <= 100 && rx[2] && rx[2] <= 100) {
+            cfg.balance[0] = rx[0]; cfg.balance[1] = rx[1]; cfg.balance[2] = rx[2];
+        }
         else { reply(2, 0, 0); break; }
         settings_apply();
         settings_save();

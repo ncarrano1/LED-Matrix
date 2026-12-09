@@ -72,12 +72,47 @@ centred square and shrunk to 64x64 on the Mac.
 
 ## How the display is driven
 
-Each photo is split into 8 bit planes. For every row pair and plane the
-firmware clocks 64 pixels into the panel, latches them, and lights the row
-for a time that doubles with each plane. TIM2 starts each slot; TIM3
-makes the OE pulse on PB1, so the short pulses are exact. The lowest
-plane is lit for 0.5 us at full brightness. One full refresh takes about
-6.4 ms (about 155 per second). Brightness scales the OE pulses.
+Each photo is turned into 10 bit planes of linear light (sRGB is undone
+with the table in `gamma_table.h`). For every row pair the firmware goes
+through nine slots; in each it clocks 64 pixels into the panel, latches
+them, and lights the row. TIM2 starts each slot; TIM3 makes the OE pulse
+on PB1, so the short pulses are exact.
+
+- Slots 1 to 8 show bits 2 to 9, lit for 0.5, 1, 2 ... 64 us.
+- Slot 0 shows the two lowest bits, also for 0.5 us, but spread over four
+  frames: bit 1 in two of them, bit 0 in one. On average they count for a
+  half and a quarter of bit 2. This gives 10-bit depth without pulses
+  shorter than 0.5 us and without slowing the refresh.
+
+One refresh takes about 6.9 ms (about 144 per second).
+
+Brightness and colour balance scale the pixel values, not the pulse
+widths, so the pulses always keep their full width. Firmware 1.0 dimmed
+by shortening the pulses, which at 50 % left the darkest steps at
+0.25 us and below.
+
+`gamma_table.h` holds the standard sRGB-to-linear curve as 256 16-bit
+values.
+
+## Photo conversion on the Mac
+
+`ledmatrix.py` crops to a centred square and shrinks to 64x64 in one of
+four styles, chosen with `--style` before the command:
+
+| Style | What it does |
+|---|---|
+| `natural` (default) | Shrinks in linear light, then sharpens slightly |
+| `plain` | Straight shrink, as firmware 1.0 uploads were |
+| `vivid` | `natural` with more contrast and colour |
+| `soft` | `natural` without sharpening, slightly less colour |
+
+Shrinking in linear light keeps small bright details (lights, stars,
+highlights) at their true brightness; a plain shrink makes them dim.
+
+`compare photo.jpg` stores one photo in all four styles so they can be
+judged on the panel. `preview photo.jpg out.png` writes the same
+comparison to a file without needing the board. `balance R G B` sets the
+strength of each colour, for a panel whose white looks tinted.
 
 ## Storage
 

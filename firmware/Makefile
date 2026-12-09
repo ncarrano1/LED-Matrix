@@ -12,7 +12,7 @@ CFLAGS  = -mcpu=cortex-m4 -mthumb -mfloat-abi=soft -O2 -g -std=gnu11 -ffreestand
           -Wall -Wextra -Werror -ffunction-sections -fdata-sections
 LDFLAGS = -nostdlib -nostartfiles -T stm32f411ce.ld -Wl,--gc-sections -Wl,-Map=build/ledmatrix.map
 SRC     = startup.c main.c display.c flash.c usb.c
-HDR     = hw.h display.h flash.h usb.h
+HDR     = hw.h display.h flash.h usb.h gamma_table.h
 OUT     = build/ledmatrix
 
 all: $(OUT).bin
