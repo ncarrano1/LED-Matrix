@@ -7,8 +7,9 @@
 #include "display.h"
 #include "flash.h"
 #include "usb.h"
+#include "effects.h"
 
-#define FW_VERSION   0x0102u
+#define FW_VERSION   0x0103u
 
 /* ---- flash layout ----
  * 0x000000  settings (one sector)
@@ -24,7 +25,8 @@
 #define CLIP_MAGIC   0x31504C43u            /* "CLP1" */
 #define CLIP_BASE    0x400000u
 #define FRAME_SIZE   0x3000u
-enum { EMPTY = 0, PHOTO = 1, CLIP = 2 };
+#define FX_MAGIC     0x31535846u            /* "FXS1": a built-in animation; start = which one */
+enum { EMPTY = 0, PHOTO = 1, CLIP = 2, EFFECT = 3 };
 struct slot_head { uint32_t magic; uint16_t start, count, frame_ms, spare; };
 
 struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; uint8_t balance[3]; uint8_t spare; };
@@ -83,6 +85,7 @@ static void store_scan(void)
         if (h.magic == CLIP_MAGIC && h.count && (uint32_t)h.start + h.count <= clip_frames && h.frame_ms) {
             used[s] = CLIP; clip_start[s] = h.start; clip_count[s] = h.count; clip_ms[s] = h.frame_ms;
         }
+        if (h.magic == FX_MAGIC && h.start < FX_COUNT) { used[s] = EFFECT; clip_start[s] = h.start; clip_count[s] = 0; }
     }
     struct settings c;
     if (nslots) {
@@ -160,17 +163,20 @@ static int clip_commit(unsigned s, uint32_t start, uint32_t count, uint32_t ms)
     return 0;
 }
 
-static int store_write(unsigned s, const uint8_t *img)
+/* A photo, or with fx >= 0 a built-in animation, for which img is the still picture the app shows. */
+static int store_write(unsigned s, const uint8_t *img, int fx)
 {
     if (s >= nslots) return -1;
-    uint32_t a = slot_addr(s), m = IMG_MAGIC, check;
+    struct slot_head m = { fx < 0 ? IMG_MAGIC : FX_MAGIC, (uint16_t)(fx < 0 ? 0 : fx), 0, 0, 0 };
+    uint32_t a = slot_addr(s), check;
     used[s] = 0;
     for (uint32_t o = 0; o < SLOT_SIZE; o += 4096u) flash_erase_sector(a + o);
     flash_write(a + SLOT_DATA, img, IMG_BYTES);
-    flash_write(a, (const uint8_t *)&m, 4);     /* the marker goes in last: a half-written photo is never shown */
+    flash_write(a, (const uint8_t *)&m, sizeof m);     /* the marker goes in last: a half-written photo is never shown */
     flash_read(a, (uint8_t *)&check, 4);
-    if (check != IMG_MAGIC) return -1;
-    used[s] = PHOTO;
+    if (check != m.magic) return -1;
+    used[s] = fx < 0 ? PHOTO : EFFECT;
+    if (fx >= 0) { clip_start[s] = (uint16_t)fx; clip_count[s] = 0; }
     return 0;
 }
 
@@ -210,7 +216,13 @@ static void transition(int fade)
 
 static void show_slot(int s, int fade)
 {
-    if (s >= 0 && (unsigned)s < nslots && used[s]) flash_read(slot_addr((unsigned)s) + SLOT_DATA, nxt, IMG_BYTES);
+    if (s >= 0 && (unsigned)s < nslots && used[s] == EFFECT) {
+        /* start the animation afresh and fade into its first frame */
+        for (unsigned i = 0; i < IMG_BYTES; i++) nxt[i] = 0;
+        effect_init(clip_start[s], ticks ^ REG(0x1FFF7A10u));
+        for (unsigned k = 0; k < (clip_start[s] == FX_FIRE ? 60u : 1u); k++) effect_frame(clip_start[s], nxt);
+    }
+    else if (s >= 0 && (unsigned)s < nslots && used[s]) flash_read(slot_addr((unsigned)s) + SLOT_DATA, nxt, IMG_BYTES);
     else { test_pattern(nxt); s = -1; }
     current = s;
     playing = 0;
@@ -220,6 +232,7 @@ static void show_slot(int s, int fade)
         playing = 1; play_frame = 1; play_loops = 0;
         play_next = ticks + clip_ms[s];
     }
+    if (s >= 0 && used[s] == EFFECT) { playing = 2; play_next = ticks + FX_FRAME_MS; }
 }
 
 /* Called all the time from the main loop: shows the next frame of a clip when it is due. */
@@ -227,6 +240,14 @@ static void play_task(void)
 {
     if (!playing || receiving || current < 0 || (int32_t)(ticks - play_next) < 0) return;
     uint32_t t0 = ticks;
+    if (playing == 2) {                                                 /* a built-in animation draws its next frame */
+        effect_frame(clip_start[current], cur);
+        display_show(cur);
+        frame_cost_ms = ticks - t0;
+        play_next += FX_FRAME_MS;
+        if ((int32_t)(ticks - play_next) > 0) play_next = ticks;
+        return;
+    }
     flash_read(frame_addr(clip_start[current] + play_frame), cur, IMG_BYTES);
     display_show(cur);
     frame_cost_ms = ticks - t0;
@@ -248,7 +269,7 @@ static int next_slot(int from)
  * request:  'L' 'M' cmd arg(2) len(2) sum(2) payload[len]     sum = 16-bit sum of the payload bytes
  * reply:    'l' 'm' status len(2) payload[len]                status 0 = ok                           */
 enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST, CMD_DIAG, CMD_DFU,
-       CMD_CLIP_BEGIN, CMD_CLIP_FRAME, CMD_CLIP_END, CMD_CLIP_INFO };
+       CMD_CLIP_BEGIN, CMD_CLIP_FRAME, CMD_CLIP_END, CMD_CLIP_INFO, CMD_EFFECT_ADD };
 
 static void reply(uint8_t status, const uint8_t *payload, unsigned len)
 {
@@ -276,7 +297,7 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         unsigned s = arg;
         if (s == 0xFFFFu) { for (s = 0; s < nslots && used[s]; s++) { } }
         if (s >= nslots) { reply(3, 0, 0); break; }
-        if (store_write(s, rx)) { reply(5, 0, 0); break; }
+        if (store_write(s, rx, -1)) { reply(5, 0, 0); break; }
         put16(out, s); reply(0, out, 2);
         show_slot((int)s, 1);
         break; }
@@ -352,8 +373,22 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         put16(out, s); reply(0, out, 2);
         show_slot((int)s, 0);
         break; }
-    case CMD_CLIP_INFO:                                     /* arg = slot */
-        if (arg >= nslots || used[arg] != CLIP) { reply(3, 0, 0); break; }
+    case CMD_EFFECT_ADD: {                                  /* arg = which animation */
+        if (arg >= FX_COUNT) { reply(2, 0, 0); break; }
+        unsigned s;
+        for (s = 0; s < nslots && used[s]; s++) { }
+        if (s >= nslots) { reply(3, 0, 0); break; }
+        /* run it for a few seconds off-screen to get a still picture for the app to show */
+        playing = 0;
+        for (unsigned i = 0; i < IMG_BYTES; i++) rx[i] = 0;
+        effect_init(arg, 0xC0FFEEu);
+        for (unsigned k = 0; k < 150; k++) effect_frame(arg, rx);
+        if (store_write(s, rx, (int)arg)) { reply(5, 0, 0); break; }
+        put16(out, s); reply(0, out, 2);
+        show_slot((int)s, 1);
+        break; }
+    case CMD_CLIP_INFO:                                     /* arg = slot; for an animation, start = which one and count = 0 */
+        if (arg >= nslots || (used[arg] != CLIP && used[arg] != EFFECT)) { reply(3, 0, 0); break; }
         put16(out, clip_start[arg]); put16(out + 2, clip_count[arg]); put16(out + 4, clip_ms[arg]);
         reply(0, out, 6);
         break;
@@ -449,7 +484,7 @@ int main(void)
         was_down = down;
 
         /* a clip is never cut short: it gives way only at the end of a run-through */
-        int clip_busy = playing && (play_loops == 0 || play_frame != 0);
+        int clip_busy = playing == 1 && (play_loops == 0 || play_frame != 0);
         if (!receiving && !clip_busy && (int32_t)(ticks - next_change) >= 0 && (int32_t)(ticks - hold_until) >= 0) {
             int n = next_slot(current < 0 ? (int)nslots - 1 : current);
             if (n != current) show_slot(n, 1);

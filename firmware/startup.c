@@ -8,6 +8,8 @@ void OTG_FS_IRQHandler(void);
 
 void Reset_Handler(void)
 {
+    *(volatile uint32_t *)0xE000ED88u |= 0xFu << 20;        /* switch the floating-point unit on (used by effects.c) */
+    __asm volatile("dsb\nisb");
     /* main.c leaves this mark before a reset when asked to start the STM32's built-in USB loader (DFU) */
     volatile uint32_t *mark = (volatile uint32_t *)0x2001FFF0u;
     if (*mark == 0xB007B007u) {

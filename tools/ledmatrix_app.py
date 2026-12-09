@@ -166,10 +166,16 @@ class Handler(BaseHTTPRequestHandler):
                 images.pop(arg, None)
                 return self.send(200, {'ok': True})
             if head == 'board':
+                import struct
                 def go(b):
                     i = b.info(); kinds = b.cmd(ledmatrix.LIST)
                     i['used'] = [k for k, v in enumerate(kinds) if v]
                     i['clips'] = [k for k, v in enumerate(kinds) if v == 2]
+                    i['effects'] = {}
+                    for k, v in enumerate(kinds):
+                        if v == 3:
+                            which = struct.unpack('<HHH', b.cmd(ledmatrix.CLIP_INFO, k))[0]
+                            i['effects'][k] = ledmatrix.EFFECTS[which] if which < len(ledmatrix.EFFECTS) else 'animation'
                     return i
                 info, err = board(go)
                 return self.send(200, {'error': err} if err else info)
@@ -185,6 +191,7 @@ class Handler(BaseHTTPRequestHandler):
                     v = int(q.get('v', '0'))
                     if arg == 'delete': b.cmd(ledmatrix.DELETE, v); time.sleep(0.4)
                     elif arg == 'show': b.cmd(ledmatrix.SHOW, v); time.sleep(0.4)
+                    elif arg == 'effect': b.cmd(ledmatrix.EFFECT_ADD, v); time.sleep(0.6)
                     elif arg == 'brightness': b.cmd(ledmatrix.SET, 2, struct.pack('<H', max(0, min(100, v))))
                     elif arg == 'interval': b.cmd(ledmatrix.SET, 1, struct.pack('<H', max(1, min(3600, v))))
                     else: raise ValueError('unknown action')
@@ -269,6 +276,12 @@ progress { width: 100%; margin-top: 12px; }
   <h2>On the board <span class="note" id="count"></span></h2>
   <div id="grid"></div>
   <p class="note" id="empty" hidden>No photos yet. The board shows its test pattern.</p>
+</div>
+
+<div class="card">
+  <h2>Built-in animations</h2>
+  <p class="note" style="margin:0 0 12px">Drawn live by the board, pixel by pixel. Each one joins the slideshow like a photo.</p>
+  <div class="row" style="margin-top:0"><button data-fx="0">Add fire</button><button data-fx="1">Add particles</button><button data-fx="2">Add game of life</button></div>
 </div>
 
 <div class="card">
@@ -409,10 +422,16 @@ async function refresh() {
     const t = document.createElement('span'); t.textContent = 'Slot ' + s;
     d.append(im, x, t);
     if ((b.clips || []).includes(s)) { const c = document.createElement('div'); c.className = 'clip'; c.textContent = '▶ clip'; d.append(c); }
+    if (b.effects && b.effects[s]) { const c = document.createElement('div'); c.className = 'clip'; c.textContent = '✦ ' + b.effects[s]; d.append(c); }
     grid.append(d);
   }
   for (const d of grid.children) d.classList.toggle('now', +d.dataset.slot === b.current);
 }
+for (const btn of document.querySelectorAll('[data-fx]')) btn.onclick = async () => {
+  say(''); btn.disabled = true;
+  const r = await api('/do/effect', { v: btn.dataset.fx }, { method: 'POST' });
+  btn.disabled = false; if (r.error) say(r.error); refresh();
+};
 $('bright').oninput = e => { $('brightv').textContent = e.target.value + ' %'; };
 $('bright').onchange = async e => { const r = await api('/do/brightness', { v: e.target.value }, { method: 'POST' }); if (r.error) say(r.error); };
 $('secs').onchange = async e => { const r = await api('/do/interval', { v: e.target.value }, { method: 'POST' }); if (r.error) say(r.error); };

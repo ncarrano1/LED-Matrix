@@ -4,6 +4,7 @@
   ledmatrix.py info                     firmware, photo count, settings
   ledmatrix.py upload a.jpg b.heic dir  crop to a square, shrink to 64x64, store and show (folders are searched)
                                         GIFs and videos (mp4, mov ...) are stored as clips, up to 20 s each
+  ledmatrix.py animation fire|particles|life   add a built-in animation to the slideshow
   ledmatrix.py list                     slots that hold a photo
   ledmatrix.py show N                   jump to slot N ("test" for the test pattern)
   ledmatrix.py delete N [N ...]         remove photos
@@ -31,7 +32,8 @@ from serial.tools import list_ports
 
 VID, PID = 0x1209, 0x0001
 IMG_BYTES = 64 * 64 * 3
-INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU, CLIP_BEGIN, CLIP_FRAME, CLIP_END, CLIP_INFO = range(1, 16)
+INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU, CLIP_BEGIN, CLIP_FRAME, CLIP_END, CLIP_INFO, EFFECT_ADD = range(1, 17)
+EFFECTS = ('fire', 'particles', 'life')
 ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room left on the board', 5: 'the flash chip did not store the photo',
           4: 'data damaged on the way'}
 
@@ -363,11 +365,16 @@ def main(a):
         sheet.save(a[2])
         print('left to right:', ', '.join(STYLES))
         return
+    elif c in ('animation', 'effect'):
+        if len(a) < 2 or a[1] not in EFFECTS:
+            sys.exit('Choose one of: ' + ', '.join(EFFECTS))
+        slot = struct.unpack('<H', b.cmd(EFFECT_ADD, EFFECTS.index(a[1])))[0]
+        print('%s -> slot %d' % (a[1], slot))
     elif c == 'diag':
         d = b.cmd(DIAG)
         print('flash status registers: %02X %02X %02X; crystal %s' % (d[0], d[1], d[2], 'running' if d[3] else 'NOT running'))
         if len(d) >= 5:
-            print('last clip frame took %d ms to fetch and show' % d[4])
+            print('last clip or animation frame took %d ms' % d[4])
     elif c == 'dfu':
         b.cmd(DFU)
         print('The board is restarting into its USB loader. Now run: make -C firmware dfu')

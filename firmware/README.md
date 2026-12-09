@@ -14,6 +14,7 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `display.c` | HUB75 scan, 8 bits per colour, gamma correction |
 | `usb.c` | USB serial port (CDC-ACM) on the STM32's own USB core |
 | `flash.c` | W25Q128 SPI flash driver |
+| `effects.c` | Built-in animations: fire, particles, Game of Life |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -161,6 +162,30 @@ Fetching a frame from flash and preparing it takes about 33 ms, so the
 board tops out at roughly 30 frames a second. Uploading takes about 0.2 s
 per frame, mostly erasing flash; the panel shows the frames as they
 arrive.
+
+## Built-in animations
+
+Three animations are drawn live by the board, pixel by pixel, in
+`effects.c`. Each can be added to the slideshow like a photo, from the
+app or with `ledmatrix.py animation fire|particles|life`. It runs for the
+time per photo and then gives way; if it is the only thing stored it
+runs forever. It starts afresh, with a new random seed, each time.
+
+| Animation | What it does |
+|---|---|
+| Fire | Heat rises from a bed of embers whose hot spots come and go, so separate flames form, flicker and lean |
+| Particles | 22 discs of different sizes bounce off the walls and each other (elastic, heavier ones push lighter ones), flashing white on impact and leaving short trails |
+| Life | Conway's Game of Life on a 64x64 wrap-around grid. New cells are pale green and age through teal to blue; dead cells leave a fading violet glow. A board that stops changing is reseeded |
+
+They run at 30 frames a second; a frame takes 23 to 31 ms on the board.
+The particle maths uses the STM32's floating-point unit, so the firmware
+is now built with hard-float.
+
+`effects.c` has no hardware access and also builds on a computer:
+`tools/effects_preview.sh` writes sample frames to
+`docs/img/animations.png`.
+
+![Animations](../docs/img/animations.png)
 
 ## USB protocol
 
