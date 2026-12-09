@@ -3,7 +3,8 @@
 #define W 64
 #define H 64
 
-const char *const effect_names[FX_COUNT] = { "fire", "particles", "life" };
+const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
+                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting" };
 
 static uint32_t rng_state = 0x1234567u;
 static uint32_t rnd(void)
@@ -20,7 +21,12 @@ static union {
     struct { uint8_t heat[H + 3][W]; uint8_t gust; int8_t lean; } fire;
     struct { float x[NP], y[NP], vx[NP], vy[NP], r[NP], flash[NP]; uint8_t col[NP][3]; } part;
     struct { uint8_t alive[H][W], next[H][W], age[H][W]; uint16_t hist[8]; uint16_t gen, stale; uint8_t tick, fadein; } life;
+    uint32_t raw[FX_STATE_BYTES / 4];
 } st;
+typedef char state_fits[sizeof st == FX_STATE_BYTES ? 1 : -1];
+
+void *fx_state(void) { return &st; }
+uint32_t fx_rnd(void) { return rnd(); }
 
 static inline uint8_t sat8(int v) { return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); }
 
@@ -254,12 +260,14 @@ void effect_init(unsigned id, uint32_t seed)
     for (int i = 0; i < 8; i++) rnd();
     if (id == FX_FIRE) fire_init();
     else if (id == FX_PARTICLES) part_init();
-    else life_init();
+    else if (id == FX_LIFE) life_init();
+    else xmas_init(id);
 }
 
 void effect_frame(unsigned id, uint8_t *rgb)
 {
     if (id == FX_FIRE) fire_frame(rgb);
     else if (id == FX_PARTICLES) part_frame(rgb);
-    else life_frame(rgb);
+    else if (id == FX_LIFE) life_frame(rgb);
+    else xmas_frame(id, rgb);
 }

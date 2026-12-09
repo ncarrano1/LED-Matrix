@@ -11,7 +11,7 @@ SIZE    = arm-none-eabi-size
 CFLAGS  = -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -O2 -g -std=gnu11 -ffreestanding -fno-builtin \
           -Wall -Wextra -Werror -ffunction-sections -fdata-sections
 LDFLAGS = -nostdlib -nostartfiles -T stm32f411ce.ld -Wl,--gc-sections -Wl,-Map=build/ledmatrix.map
-SRC     = startup.c main.c display.c flash.c usb.c effects.c
+SRC     = startup.c main.c display.c flash.c usb.c effects.c effects_xmas.c
 HDR     = hw.h display.h flash.h usb.h gamma_table.h effects.h
 OUT     = build/ledmatrix
 

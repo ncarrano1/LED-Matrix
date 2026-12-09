@@ -15,6 +15,7 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `usb.c` | USB serial port (CDC-ACM) on the STM32's own USB core |
 | `flash.c` | W25Q128 SPI flash driver |
 | `effects.c` | Built-in animations: fire, particles, Game of Life |
+| `effects_xmas.c` | Seven Christmas animations |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -165,9 +166,9 @@ arrive.
 
 ## Built-in animations
 
-Three animations are drawn live by the board, pixel by pixel, in
-`effects.c`. Each can be added to the slideshow like a photo, from the
-app or with `ledmatrix.py animation fire|particles|life`. It runs for the
+Ten animations are drawn live by the board, pixel by pixel. Three
+general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
+app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
 runs forever. It starts afresh, with a new random seed, each time.
 
@@ -177,15 +178,34 @@ runs forever. It starts afresh, with a new random seed, each time.
 | Particles | 22 discs of different sizes bounce off the walls and each other (elastic, heavier ones push lighter ones), flashing white on impact and leaving short trails |
 | Life | Conway's Game of Life on a 64x64 wrap-around grid. New cells are pale green and age through teal to blue; dead cells leave a fading violet glow. A board that stops changing is reseeded |
 
-They run at 30 frames a second; a frame takes 23 to 31 ms on the board.
-The particle maths uses the STM32's floating-point unit, so the firmware
-is now built with hard-float.
+Seven more are Christmas scenes, in `effects_xmas.c`:
 
-`effects.c` has no hardware access and also builds on a computer:
-`tools/effects_preview.sh` writes sample frames to
+| Animation | What it shows |
+|---|---|
+| `tree` | A Christmas tree with fairy lights twinkling at their own pace, a pulsing star, and falling snow |
+| `snow` | A log cabin with a lit window and chimney smoke, a snowman, pines and hills under a starry sky, in falling snow |
+| `lights` | Five sagging strings of coloured bulbs that cycle through five patterns: shimmer, chase, odd and even, random twinkle, rolling wave |
+| `peppermint` | A glossy peppermint sweet whose red, white and green stripes spiral and turn |
+| `sleigh` | Santa's sleigh and three reindeer flying across a full moon over snowy rooftops, trailing sparks |
+| `hearth` | A brick fireplace with a live fire that lights the bricks, a garland with lights along the mantel, and four stockings |
+| `greeting` | "MERRY CHRISTMAS * HO HO HO" scrolling in snow-capped red and green letters |
+
+`ledmatrix.py animation christmas` adds all seven; the app has a button
+for each and one for all.
+
+![Christmas animations](../docs/img/christmas.png)
+
+All ten run at 30 frames a second; a frame takes 23 to 31 ms on the board.
+The particle maths uses the STM32's floating-point unit, so the firmware
+is built with hard-float. All the animations share one 12 KiB block of
+memory, since only one runs at a time.
+
+Neither file has hardware access, and both also build on a computer:
+`tools/effects_preview.sh` writes sample frames of every animation to
 `docs/img/animations.png`.
 
-![Animations](../docs/img/animations.png)
+The number of each animation is stored in flash, so new ones go at the
+end of the list in `effects.h`.
 
 ## USB protocol
 
