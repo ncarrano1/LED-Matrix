@@ -124,12 +124,13 @@ def load(path, style=None):
     # average the light itself, not the sRGB code values: otherwise small bright things come out too dark
     a = np.asarray(im, dtype=np.float32) / 255.0
     lin = np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)
-    chans = [np.asarray(Image.fromarray(np.ascontiguousarray(lin[:, :, c])).resize((64, 64), Image.LANCZOS)) for c in range(3)]
+    # plain area averaging: a sharper filter rings in linear light and leaves black specks next to highlights
+    chans = [np.asarray(Image.fromarray(np.ascontiguousarray(lin[:, :, c])).resize((64, 64), Image.BOX)) for c in range(3)]
     lin = np.clip(np.stack(chans, axis=2), 0.0, 1.0)
     a = np.where(lin <= 0.0031308, lin * 12.92, 1.055 * lin ** (1 / 2.4) - 0.055)
     im = Image.fromarray((np.clip(a, 0, 1) * 255.0 + 0.5).astype(np.uint8))
     if style != 'soft':
-        im = im.filter(ImageFilter.UnsharpMask(radius=0.7, percent=60 if style == 'natural' else 90, threshold=0))
+        im = im.filter(ImageFilter.UnsharpMask(radius=0.7, percent=45 if style == 'natural' else 80, threshold=0))
     if style == 'vivid':
         im = ImageEnhance.Color(ImageEnhance.Contrast(im).enhance(1.15)).enhance(1.25)
     if style == 'soft':
