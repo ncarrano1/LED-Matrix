@@ -152,7 +152,7 @@ static int next_slot(int from)
 /* ---- commands from the computer ----
  * request:  'L' 'M' cmd arg(2) len(2) sum(2) payload[len]     sum = 16-bit sum of the payload bytes
  * reply:    'l' 'm' status len(2) payload[len]                status 0 = ok                           */
-enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST };
+enum { CMD_INFO = 1, CMD_WRITE, CMD_DELETE, CMD_CLEAR, CMD_SET, CMD_SHOW, CMD_LIVE, CMD_READ, CMD_LIST, CMD_DIAG, CMD_DFU };
 
 static void reply(uint8_t status, const uint8_t *payload, unsigned len)
 {
@@ -177,7 +177,8 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
         if (len != IMG_BYTES) { reply(2, 0, 0); break; }
         unsigned s = arg;
         if (s == 0xFFFFu) { for (s = 0; s < nslots && used[s]; s++) { } }
-        if (s >= nslots || store_write(s, rx)) { reply(3, 0, 0); break; }
+        if (s >= nslots) { reply(3, 0, 0); break; }
+        if (store_write(s, rx)) { reply(5, 0, 0); break; }
         put16(out, s); reply(0, out, 2);
         show_slot((int)s, 1);
         break; }
@@ -222,6 +223,19 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
     case CMD_LIST:
         reply(0, used, nslots);             /* one byte per slot: 1 = holds a photo */
         break;
+    case CMD_DIAG:
+        out[0] = flash_status(1); out[1] = flash_status(2); out[2] = flash_status(3);
+        out[3] = (uint8_t)((RCC_CR >> 17) & 1u);            /* 1 = running from the crystal */
+        reply(0, out, 4);
+        break;
+    case CMD_DFU:                                           /* restart into the STM32's built-in USB loader */
+        reply(0, 0, 0);
+        delay_ms(100);
+        REG(0x50000804u) |= 2u;                             /* drop off the bus so the computer sees a new device */
+        delay_ms(300);
+        REG(0x2001FFF0u) = 0xB007B007u;                     /* startup.c looks for this after the reset */
+        REG(0xE000ED0Cu) = 0x05FA0004u;                     /* system reset */
+        for (;;) { }
     default:
         reply(1, 0, 0);
     }

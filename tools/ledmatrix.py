@@ -12,6 +12,8 @@
   ledmatrix.py flip none|x|y|xy         mirror the picture if it comes out the wrong way round
   ledmatrix.py live a.jpg               show a picture for a minute without storing it
   ledmatrix.py download N out.png       read a stored photo back
+  ledmatrix.py dfu                      restart the board into its USB loader, ready for a firmware update
+  ledmatrix.py diag                     flash chip status and clock source
 
 Run it with the project's Python:  tools/.venv/bin/python tools/ledmatrix.py ...
 Needs pyserial and Pillow. The 5 V supply must be on: USB does not power the board.
@@ -22,8 +24,8 @@ from serial.tools import list_ports
 
 VID, PID = 0x1209, 0x0001
 IMG_BYTES = 64 * 64 * 3
-INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST = range(1, 10)
-ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room, or the flash chip did not accept the photo',
+INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU = range(1, 12)
+ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no free slot', 5: 'the flash chip did not store the photo',
           4: 'data damaged on the way'}
 
 
@@ -84,8 +86,8 @@ def main(a):
         i = b.info()
         print('firmware %(version)s, flash id %(flash_id)s' % i)
         print('%(photos)d photos stored, room for %(slots)d' % i)
-        print('%(interval)d s per photo, brightness %(brightness)d %%' % i,
-              ', flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
+        print('%(interval)d s per photo, brightness %(brightness)d %%,' % i,
+              'flip ' + {0: 'none', 1: 'x', 2: 'y', 3: 'xy'}[i['flip']])
         print('showing', 'the test pattern' if i['current'] is None else 'slot %d' % i['current'])
     elif c == 'upload':
         for path in a[1:]:
@@ -113,6 +115,12 @@ def main(a):
     elif c == 'download':
         from PIL import Image
         Image.frombytes('RGB', (64, 64), b.cmd(READ, int(a[1]))).save(a[2])
+    elif c == 'diag':
+        d = b.cmd(DIAG)
+        print('flash status registers: %02X %02X %02X; crystal %s' % (d[0], d[1], d[2], 'running' if d[3] else 'NOT running'))
+    elif c == 'dfu':
+        b.cmd(DFU)
+        print('The board is restarting into its USB loader. Now run: make -C firmware dfu')
     else:
         sys.exit('Unknown command. Run with no arguments for help.')
 

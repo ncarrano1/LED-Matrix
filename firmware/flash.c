@@ -2,7 +2,12 @@
 
 static uint32_t size_bytes;
 
-static inline void cs(int low) { BSRR(GPIOB) = low ? CLR(12) : SET(12); }
+/* The chip needs CS high for at least 50 ns between commands; at 96 MHz two register writes are closer than that. */
+static inline void cs(int low)
+{
+    if (low) { BSRR(GPIOB) = CLR(12); __asm volatile("nop\nnop\nnop\nnop"); }
+    else { BSRR(GPIOB) = SET(12); for (volatile int i = 0; i < 8; i++) { } }
+}
 
 static uint8_t xfer(uint8_t v)
 {
@@ -46,6 +51,13 @@ uint32_t flash_init(void)
     uint32_t cap = id & 0xFFu;
     size_bytes = (id != 0 && id != 0xFFFFFFu && cap >= 16 && cap <= 28) ? (1u << cap) : 0;
     return id;
+}
+
+uint8_t flash_status(uint8_t which)
+{
+    static const uint8_t op[3] = { 0x05, 0x35, 0x15 };
+    cs(1); xfer(op[(which - 1u) % 3u]); uint8_t v = xfer(0); cs(0);
+    return v;
 }
 
 uint32_t flash_size(void) { return size_bytes; }

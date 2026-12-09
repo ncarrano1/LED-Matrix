@@ -3,6 +3,7 @@
 #   make flash    program the board through an ST-LINK (the Nucleo) with st-flash
 #   make flash-openocd   the same with OpenOCD, if st-flash gives trouble
 #   make dfu      program over the board's own USB port (hold BOOT, tap RESET, release BOOT first)
+#   make update   the same, without touching the buttons, once this firmware is on the board
 #   make probe    show whether the ST-LINK and the MCU are seen
 CC      = arm-none-eabi-gcc
 OBJCOPY = arm-none-eabi-objcopy
@@ -27,8 +28,12 @@ flash-openocd: $(OUT).elf
 	openocd -f interface/stlink.cfg -f target/stm32f4x.cfg -c "program $(OUT).elf verify reset exit"
 dfu: $(OUT).bin
 	dfu-util -a 0 -s 0x08000000:leave -D $(OUT).bin
+update: $(OUT).bin
+	../tools/.venv/bin/python ../tools/ledmatrix.py dfu
+	sleep 3
+	dfu-util -a 0 -s 0x08000000:leave -D $(OUT).bin
 probe:
 	st-info --probe
 clean:
 	rm -rf build
-.PHONY: all dfu flash flash-openocd probe clean
+.PHONY: all dfu update flash flash-openocd probe clean

@@ -25,8 +25,14 @@ Installed with Homebrew: `arm-none-eabi-gcc`, `arm-none-eabi-binutils`,
 ## Build and flash
 
     make            # builds build/ledmatrix.bin
+    make update     # over the board's own USB port; no buttons, no Nucleo
+    make dfu        # the same, after putting the board in loader mode by hand
     make flash      # through the Nucleo's ST-LINK on P1
-    make dfu        # through the board's own USB port (not yet tried)
+
+`make update` asks the running firmware to restart into the STM32's
+built-in USB loader, then programs it with dfu-util. Photos and settings
+are kept. If the firmware is not running, put the board in loader mode by
+hand (hold BOOT, press RESET once, release BOOT) and use `make dfu`.
 
 For `make flash`, quit STM32CubeProgrammer first: it holds the ST-LINK.
 The cable from the Nucleo goes to P1 by pin number, not by the labels on
@@ -34,13 +40,12 @@ the Adafruit breakout: SWCLK to pin 2, SWDIO to pin 4, NRST to pin 1,
 ground to pin 5, 3.3 V to pin 8. Do not leave the Nucleo connected to P1
 while its USB is unplugged: it holds the MCU in reset.
 
-For `make dfu`: hold BOOT, tap RESET, release BOOT, then run it. This uses
-the STM32's built-in loader.
-
 ## Using it
 
 The board shows up on the Mac as a serial port once the 5 V supply is on
-and the USB-C cable is plugged in. USB does not power the board.
+and the USB-C cable is plugged in. USB does not power the board. A
+USB-A to USB-C cable works; a USB-C to USB-C cable did not get 5 V from
+the Mac when tried (cause not yet found).
 
     tools/.venv/bin/python tools/ledmatrix.py upload photo1.jpg photo2.png
     tools/.venv/bin/python tools/ledmatrix.py info

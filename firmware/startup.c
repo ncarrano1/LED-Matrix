@@ -8,6 +8,13 @@ void OTG_FS_IRQHandler(void);
 
 void Reset_Handler(void)
 {
+    /* main.c leaves this mark before a reset when asked to start the STM32's built-in USB loader (DFU) */
+    volatile uint32_t *mark = (volatile uint32_t *)0x2001FFF0u;
+    if (*mark == 0xB007B007u) {
+        *mark = 0;
+        const uint32_t *rom = (const uint32_t *)0x1FFF0000u;
+        __asm volatile("msr msp, %0\nbx %1" : : "r"(rom[0]), "r"(rom[1]));
+    }
     uint32_t *src = &_sidata, *dst = &_sdata;
     while (dst < &_edata) *dst++ = *src++;
     for (dst = &_sbss; dst < &_ebss; ) *dst++ = 0;
