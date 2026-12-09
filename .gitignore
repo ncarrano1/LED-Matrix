@@ -11,3 +11,4 @@ tools/_*
 tools/__pycache__/
 .history/
 tools/.venv/
+firmware/build/
