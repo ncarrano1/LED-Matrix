@@ -19,7 +19,7 @@
 #define MAX_SLOTS    250u
 
 struct settings { uint32_t magic; uint16_t interval_s; uint8_t brightness; uint8_t flip; };
-static struct settings cfg = { CFG_MAGIC, 10, 50, 1 };     /* 10 s per photo, 50 % brightness, mirrored left-right */
+static struct settings cfg = { CFG_MAGIC, 10, 50, 0 };     /* 10 s per photo, 50 % brightness, no mirroring */
 
 static uint32_t nslots, flash_id;
 static uint8_t used[MAX_SLOTS];

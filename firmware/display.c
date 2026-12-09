@@ -20,7 +20,7 @@ static volatile uint8_t front;              /* buffer the interrupt is showing *
 static volatile uint8_t swap_request;
 static volatile uint16_t oe_ticks[PLANES];
 static uint16_t slot_us[PLANES];
-static uint8_t flip = 1;
+static uint8_t flip = 0;
 static uint8_t gamma_lut[256];
 
 static unsigned row, plane;                 /* the slot whose data is in the panel's shift registers */
@@ -87,8 +87,8 @@ void display_show(const uint8_t *rgb)
         unsigned r = py & 31u;                              /* row address */
         unsigned shift = py < H / 2 ? 3u : 0u;              /* upper half uses R1 G1 B1, lower half R2 G2 B2 */
         for (unsigned x = 0; x < W; x++) {
-            /* the byte clocked in first ends up at the right-hand edge of this panel, so with the
-             * left-right flip on (the default) picture column 0 is clocked in last */
+            /* with the panel as it sits in the stand, the byte clocked in first lands at the left edge,
+             * so no flip is needed; the flip setting is there for a panel mounted the other way up */
             unsigned col = (flip & 1u) ? (W - 1 - x) : x;
             const uint8_t *px = rgb + (y * W + x) * 3;
             unsigned cr = gamma_lut[px[0]], cg = gamma_lut[px[1]], cb = gamma_lut[px[2]];
