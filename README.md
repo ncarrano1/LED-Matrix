@@ -16,7 +16,27 @@ that holds the panel at 60 degrees.
 | `fab/` | Gerbers, BOM and placement files as sent to JLCPCB |
 | `firmware/` | Bare-metal firmware with a plain Makefile; see [firmware/README.md](firmware/README.md) |
 | `mech/` | Stand and assembly models; `stand.stl` is the file to print. See [mech/README.md](mech/README.md) |
-| `tools/` | Scripts that generate the schematic, PCB, fab files and stand, and `ledmatrix.py` for uploading photos |
+| `tools/` | Scripts that generate the schematic, PCB, fab files, stand and block diagrams, and `ledmatrix.py` for uploading photos |
+
+## Block diagrams
+
+**Hardware.** A 5 V supply feeds the panel directly, through a fuse and
+a reverse-polarity MOSFET, and the microcontroller through a 3.3 V
+regulator. The 14 panel signals leave the STM32 at 3.3 V and reach the
+panel at 5 V through two buffers. USB carries data only.
+
+![Hardware block diagram](docs/img/hardware_block.svg)
+
+**Firmware.** Commands from the Mac arrive over a USB serial port.
+Pictures are kept in the flash chip, and the player hands one 64 x 64
+frame at a time to the display driver, which scans the panel from a
+timer interrupt.
+
+![Firmware block diagram](docs/img/firmware_block.svg)
+
+Both are drawn by `tools/block_diagrams.py`. Part by part, the hardware
+is in `docs/` (schematic PDF, pin map, BOM) and the firmware in
+[firmware/README.md](firmware/README.md).
 
 ## Using it
 

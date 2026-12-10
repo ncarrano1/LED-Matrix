@@ -8,10 +8,12 @@ slideshow with a short fade between photos. GIFs and short videos play
 as clips in the same slideshow. Everything is uploaded over USB with
 `tools/ledmatrix.py` or the Mac app.
 
+![Firmware block diagram](../docs/img/firmware_block.svg)
+
 | File | What it does |
 |---|---|
 | `main.c` | Clock set-up, photo store, slideshow, commands from the computer |
-| `display.c` | HUB75 scan, 8 bits per colour, gamma correction |
+| `display.c` | HUB75 scan, 10 bits per colour, gamma correction |
 | `usb.c` | USB serial port (CDC-ACM) on the STM32's own USB core |
 | `flash.c` | W25Q128 SPI flash driver |
 | `effects.c` | Built-in animations: fire, particles, Game of Life |

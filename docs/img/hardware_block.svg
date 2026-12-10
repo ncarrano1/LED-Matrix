@@ -1,0 +1,239 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 770" width="1200" height="770" font-family="Helvetica, Arial, sans-serif">
+<rect x="0.75" y="0.75" width="1198.5" height="768.5" rx="10" fill="#ffffff" stroke="#d0d7de" stroke-width="1.5"/>
+<text x="20" y="31" font-size="16" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">LED matrix driver: hardware block diagram</tspan></text>
+<rect x="165" y="50" width="850" height="665" rx="12" fill="#f6f8fa" stroke="#afb8c1" stroke-width="1.5"/>
+<text x="182" y="74" font-size="13" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">Driver board, rev 0.1</tspan><tspan font-weight="400" fill="#59636e">   90 × 60 mm, 2 layers, assembled by JLCPCB</tspan></text>
+<rect x="15" y="85" width="135" height="70" rx="7" fill="#eaeef2" stroke="#6e7781" stroke-width="1.3"/>
+<text x="82.5" y="117.08" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">5 V DC supply</tspan></text>
+<text x="82.5" y="133.545" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">4 A, center positive</tspan></text>
+<rect x="15" y="315" width="135" height="60" rx="7" fill="#eaeef2" stroke="#6e7781" stroke-width="1.3"/>
+<text x="82.5" y="334.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">Mac</tspan></text>
+<text x="82.5" y="350.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">uploads and</tspan></text>
+<text x="82.5" y="366.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">firmware updates</tspan></text>
+<rect x="15" y="495" width="135" height="60" rx="7" fill="#eaeef2" stroke="#6e7781" stroke-width="1.3"/>
+<text x="82.5" y="514.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">ST-LINK</tspan></text>
+<text x="82.5" y="530.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">SWD debugger,</tspan></text>
+<text x="82.5" y="546.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">optional</tspan></text>
+<rect x="185" y="90" width="90" height="60" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="230" y="116.74" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">J1</tspan></text>
+<text x="230" y="133.72" font-size="12" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">DC jack</tspan></text>
+<rect x="300" y="90" width="100" height="60" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="350" y="116.74" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">F1</tspan></text>
+<text x="350" y="133.72" font-size="12" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">PTC fuse, 5 A</tspan></text>
+<rect x="425" y="90" width="120" height="60" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="485" y="109.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">Q1</tspan></text>
+<text x="485" y="125.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">P-MOSFET against</tspan></text>
+<text x="485" y="141.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">reverse polarity</tspan></text>
+<rect x="580" y="90" width="270" height="60" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="715" y="116.74" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">+5 V rail</tspan></text>
+<text x="715" y="133.72" font-size="12" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">bulk: 2 × 470 µF + 2 × 22 µF (C1 to C4)</tspan></text>
+<rect x="910" y="90" width="90" height="60" rx="7" fill="#ffebe9" stroke="#cf222e" stroke-width="1.3"/>
+<text x="955" y="116.74" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">J2</tspan></text>
+<text x="955" y="133.72" font-size="12" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">JST VH, 4P</tspan></text>
+<polyline points="150.0,120.0 173.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="185.0,120.0 171.8,127.2 171.8,112.8" fill="#cf222e"/>
+<polyline points="275.0,120.0 288.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="300.0,120.0 286.8,127.2 286.8,112.8" fill="#cf222e"/>
+<polyline points="400.0,120.0 413.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="425.0,120.0 411.8,127.2 411.8,112.8" fill="#cf222e"/>
+<polyline points="545.0,120.0 568.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="580.0,120.0 566.8,127.2 566.8,112.8" fill="#cf222e"/>
+<polyline points="850.0,120.0 898.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="910.0,120.0 896.8,127.2 896.8,112.8" fill="#cf222e"/>
+<polyline points="1000.0,120.0 1033.1,120.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<polygon points="1045.0,120.0 1031.8,127.2 1031.8,112.8" fill="#cf222e"/>
+<rect x="540" y="200" width="160" height="55" rx="7" fill="#fff1e5" stroke="#bc4c00" stroke-width="1.3"/>
+<text x="620" y="224.58" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">U5 AMS1117-3.3</tspan></text>
+<text x="620" y="241.045" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">regulator: 5 V to 3.3 V</tspan></text>
+<polyline points="620.0,150.0 620.0,190.1" fill="none" stroke="#cf222e" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="620.0,200.0 614.1,189.0 625.9,189.0" fill="#cf222e"/>
+<polyline points="620.0,255.0 620.0,295.1" fill="none" stroke="#bc4c00" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="620.0,305.0 614.1,294.0 625.9,294.0" fill="#bc4c00"/>
+<text x="630" y="285" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#bc4c00">3.3 V: MCU, flash</tspan></text>
+<polyline points="790.0,150.0 790.0,310.1" fill="none" stroke="#cf222e" stroke-width="2.5" stroke-linejoin="round"/>
+<polygon points="790.0,320.0 784.1,309.0 795.9,309.0" fill="#cf222e"/>
+<text x="800" y="242" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#cf222e">5 V</tspan></text>
+<rect x="450" y="305" width="240" height="250" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="2.2"/>
+<text x="575" y="442" font-size="15" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">U1</tspan></text>
+<text x="575" y="462" font-size="15" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">STM32F411CEU6</tspan></text>
+<text x="575" y="482" font-size="12.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">Cortex-M4F at 96 MHz</tspan></text>
+<text x="575" y="499" font-size="12.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">512 KB flash, 128 KB RAM</tspan></text>
+<text x="459" y="349" font-size="11" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">USB FS</tspan></text>
+<text x="459" y="414" font-size="11" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PA9</tspan></text>
+<text x="459" y="529" font-size="11" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">SWD</tspan></text>
+<text x="681" y="366" font-size="11" text-anchor="end" xml:space="preserve"><tspan font-weight="400" fill="#59636e">GPIO, TIM1,</tspan></text>
+<text x="681" y="380" font-size="11" text-anchor="end" xml:space="preserve"><tspan font-weight="400" fill="#59636e">TIM3, DMA2</tspan></text>
+<rect x="185" y="315" width="90" height="120" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="230" y="357.46" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">J4</tspan></text>
+<text x="230" y="373.41" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">USB-C</tspan></text>
+<text x="230" y="388.37" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328"></tspan></text>
+<text x="230" y="403.33" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">CC: 2 × 5.1 kΩ</tspan></text>
+<rect x="300" y="320" width="100" height="50" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="350" y="342.08" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">U6</tspan></text>
+<text x="350" y="358.545" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">ESD: USBLC6-2</tspan></text>
+<rect x="300" y="385" width="100" height="50" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="350" y="406.73" font-size="13" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">R21, R23</tspan></text>
+<text x="350" y="422.865" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">divider to 3 V</tspan></text>
+<polyline points="158.5,345.0 176.5,345.0" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="185.0,345.0 175.5,349.9 175.5,340.1" fill="#0969da"/>
+<polygon points="150.0,345.0 159.5,340.1 159.5,349.9" fill="#0969da"/>
+<polyline points="275.0,345.0 300.0,345.0" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polyline points="408.5,345.0 441.5,345.0" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="450.0,345.0 440.5,349.9 440.5,340.1" fill="#0969da"/>
+<polygon points="400.0,345.0 409.5,340.1 409.5,349.9" fill="#0969da"/>
+<text x="425" y="337" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#0969da">D+ D−</tspan></text>
+<polyline points="275.0,410.0 300.0,410.0" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<polyline points="400.0,410.0 442.1,410.0" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<polygon points="450.0,410.0 441.2,414.6 441.2,405.4" fill="#6e7781"/>
+<text x="425" y="402" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#6e7781">VBUS</tspan></text>
+<text x="185" y="455" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">VBUS is only sensed: USB never</tspan></text>
+<text x="185" y="470" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">powers or feeds the 5 V rail.</tspan></text>
+<rect x="185" y="495" width="90" height="60" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="230" y="514.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">P1</tspan></text>
+<text x="230" y="530.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">SWD header</tspan></text>
+<text x="230" y="546.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">1.27 mm</tspan></text>
+<polyline points="158.5,525.0 176.5,525.0" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="185.0,525.0 175.5,529.9 175.5,520.1" fill="#0969da"/>
+<polygon points="150.0,525.0 159.5,520.1 159.5,529.9" fill="#0969da"/>
+<polyline points="283.5,525.0 441.5,525.0" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="450.0,525.0 440.5,529.9 440.5,520.1" fill="#0969da"/>
+<polygon points="275.0,525.0 284.5,520.1 284.5,529.9" fill="#0969da"/>
+<text x="362" y="517" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#0969da">SWCLK, SWDIO, NRST</tspan></text>
+<rect x="735" y="320" width="110" height="100" rx="7" fill="#ddf4ff" stroke="#0969da" stroke-width="1.3"/>
+<text x="790" y="351.44" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">U3, U4</tspan></text>
+<text x="790" y="367.905" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">2 × 74AHCT245</tspan></text>
+<text x="790" y="383.545" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">level shifters:</tspan></text>
+<text x="790" y="399.185" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">3.3 V in, 5 V out</tspan></text>
+<rect x="860" y="320" width="68" height="100" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="894" y="358.91" font-size="13" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">R1–R14</tspan></text>
+<text x="894" y="375.045" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">33 Ω</tspan></text>
+<text x="894" y="390.685" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">in series</tspan></text>
+<rect x="942" y="320" width="58" height="100" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="971" y="351.44" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">J3</tspan></text>
+<text x="971" y="367.905" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">HUB75</tspan></text>
+<text x="971" y="383.545" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">header</tspan></text>
+<text x="971" y="399.185" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">2 × 8</tspan></text>
+<polyline points="690.0,370.0 724.1,370.0" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="735.0,370.0 722.9,376.5 722.9,363.5" fill="#0969da"/>
+<text x="710" y="360" font-size="11" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#0969da">14</tspan></text>
+<polyline points="845.0,370.0 860.0,370.0" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="928.0,370.0 942.0,370.0" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<polyline points="1000.0,370.0 1034.1,370.0" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<polygon points="1045.0,370.0 1032.9,376.5 1032.9,363.5" fill="#0969da"/>
+<rect x="735" y="438" width="265" height="122" rx="7" fill="#ffffff" stroke="#afb8c1" stroke-width="1.3" stroke-dasharray="4 3"/>
+<text x="746" y="458" font-size="12" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">The 14 panel signals</tspan></text>
+<text x="746" y="477" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">R1 G1 B1 R2 G2 B2</tspan></text>
+<text x="872" y="477" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PA5 … PA0</tspan></text>
+<text x="746" y="494" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">CLK</tspan></text>
+<text x="872" y="494" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PA7 (TIM1)</tspan></text>
+<text x="746" y="511" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">LAT</tspan></text>
+<text x="872" y="511" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PB0</tspan></text>
+<text x="746" y="528" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">OE</tspan></text>
+<text x="872" y="528" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PB1 (TIM3)</tspan></text>
+<text x="746" y="545" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">A B C D E</tspan></text>
+<text x="872" y="545" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">PB7 PB6 PB5 PB4 PB8</tspan></text>
+<rect x="330" y="610" width="100" height="70" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="380" y="642.08" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">Y1</tspan></text>
+<text x="380" y="658.545" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">8 MHz crystal</tspan></text>
+<rect x="450" y="610" width="130" height="70" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="515" y="634.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">U2 W25Q128</tspan></text>
+<text x="515" y="650.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">16 MB flash</tspan></text>
+<text x="515" y="666.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">SPI2: PB12 to PB15</tspan></text>
+<rect x="600" y="610" width="140" height="70" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="670" y="634.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">SW1 to SW3</tspan></text>
+<text x="670" y="650.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">RESET, BOOT0,</tspan></text>
+<text x="670" y="666.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">USER (PA15)</tspan></text>
+<rect x="760" y="610" width="120" height="70" rx="7" fill="#ffffff" stroke="#8c959f" stroke-width="1.3"/>
+<text x="820" y="634.26" font-size="14" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#1f2328">D1, D2</tspan></text>
+<text x="820" y="650.725" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">power (green),</tspan></text>
+<text x="820" y="666.365" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#1f2328">status (PB3)</tspan></text>
+<polyline points="380.0,610.0 380.0,582.0 475.0,582.0 475.0,563.5" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="475.0,555.0 479.9,564.5 470.1,564.5" fill="#0969da"/>
+<polyline points="515.0,601.5 515.0,563.5" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="515.0,555.0 519.9,564.5 510.1,564.5" fill="#0969da"/>
+<polygon points="515.0,610.0 510.1,600.5 519.9,600.5" fill="#0969da"/>
+<polyline points="630.0,610.0 630.0,563.5" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="630.0,555.0 634.9,564.5 625.1,564.5" fill="#0969da"/>
+<polyline points="675.0,555.0 675.0,582.0 820.0,582.0 820.0,601.5" fill="none" stroke="#0969da" stroke-width="1.8" stroke-linejoin="round"/>
+<polygon points="820.0,610.0 815.1,600.5 824.9,600.5" fill="#0969da"/>
+<rect x="1045" y="70" width="140" height="520" rx="9" fill="#24292f" stroke="#24292f" stroke-width="1.3"/>
+<text x="1056" y="124" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#ffffff">5 V in</tspan></text>
+<text x="1056" y="374" font-size="11.5" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#ffffff">HUB75 in</tspan></text>
+<text x="1115" y="202" font-size="20" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#ffffff">64 × 64</tspan></text>
+<text x="1115" y="224" font-size="13" text-anchor="middle" xml:space="preserve"><tspan font-weight="700" fill="#ffffff">RGB LED panel</tspan></text>
+<text x="1115" y="246" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#d0d7de">Waveshare P2</tspan></text>
+<text x="1115" y="262" font-size="11.5" text-anchor="middle" xml:space="preserve"><tspan font-weight="400" fill="#d0d7de">HUB75, 1/32 scan</tspan></text>
+<circle cx="1066" cy="440" r="4" fill="#ff4026"/>
+<circle cx="1066" cy="454" r="4" fill="#ff9126"/>
+<circle cx="1066" cy="468" r="4" fill="#ffe226"/>
+<circle cx="1066" cy="482" r="4" fill="#c9ff26"/>
+<circle cx="1066" cy="496" r="4" fill="#78ff26"/>
+<circle cx="1066" cy="510" r="4" fill="#27ff26"/>
+<circle cx="1066" cy="524" r="4" fill="#26ff76"/>
+<circle cx="1066" cy="538" r="4" fill="#26ffc7"/>
+<circle cx="1080" cy="440" r="4" fill="#ff9126"/>
+<circle cx="1080" cy="454" r="4" fill="#ffe226"/>
+<circle cx="1080" cy="468" r="4" fill="#c9ff26"/>
+<circle cx="1080" cy="482" r="4" fill="#78ff26"/>
+<circle cx="1080" cy="496" r="4" fill="#27ff26"/>
+<circle cx="1080" cy="510" r="4" fill="#26ff76"/>
+<circle cx="1080" cy="524" r="4" fill="#26ffc7"/>
+<circle cx="1080" cy="538" r="4" fill="#26e4ff"/>
+<circle cx="1094" cy="440" r="4" fill="#ffe226"/>
+<circle cx="1094" cy="454" r="4" fill="#c9ff26"/>
+<circle cx="1094" cy="468" r="4" fill="#78ff26"/>
+<circle cx="1094" cy="482" r="4" fill="#27ff26"/>
+<circle cx="1094" cy="496" r="4" fill="#26ff76"/>
+<circle cx="1094" cy="510" r="4" fill="#26ffc7"/>
+<circle cx="1094" cy="524" r="4" fill="#26e4ff"/>
+<circle cx="1094" cy="538" r="4" fill="#2693ff"/>
+<circle cx="1108" cy="440" r="4" fill="#c9ff26"/>
+<circle cx="1108" cy="454" r="4" fill="#78ff26"/>
+<circle cx="1108" cy="468" r="4" fill="#27ff26"/>
+<circle cx="1108" cy="482" r="4" fill="#26ff76"/>
+<circle cx="1108" cy="496" r="4" fill="#26ffc7"/>
+<circle cx="1108" cy="510" r="4" fill="#26e4ff"/>
+<circle cx="1108" cy="524" r="4" fill="#2693ff"/>
+<circle cx="1108" cy="538" r="4" fill="#2642ff"/>
+<circle cx="1122" cy="440" r="4" fill="#78ff26"/>
+<circle cx="1122" cy="454" r="4" fill="#27ff26"/>
+<circle cx="1122" cy="468" r="4" fill="#26ff76"/>
+<circle cx="1122" cy="482" r="4" fill="#26ffc7"/>
+<circle cx="1122" cy="496" r="4" fill="#26e4ff"/>
+<circle cx="1122" cy="510" r="4" fill="#2693ff"/>
+<circle cx="1122" cy="524" r="4" fill="#2642ff"/>
+<circle cx="1122" cy="538" r="4" fill="#5b26ff"/>
+<circle cx="1136" cy="440" r="4" fill="#27ff26"/>
+<circle cx="1136" cy="454" r="4" fill="#26ff76"/>
+<circle cx="1136" cy="468" r="4" fill="#26ffc7"/>
+<circle cx="1136" cy="482" r="4" fill="#26e4ff"/>
+<circle cx="1136" cy="496" r="4" fill="#2693ff"/>
+<circle cx="1136" cy="510" r="4" fill="#2642ff"/>
+<circle cx="1136" cy="524" r="4" fill="#5b26ff"/>
+<circle cx="1136" cy="538" r="4" fill="#ac26ff"/>
+<circle cx="1150" cy="440" r="4" fill="#26ff76"/>
+<circle cx="1150" cy="454" r="4" fill="#26ffc7"/>
+<circle cx="1150" cy="468" r="4" fill="#26e4ff"/>
+<circle cx="1150" cy="482" r="4" fill="#2693ff"/>
+<circle cx="1150" cy="496" r="4" fill="#2642ff"/>
+<circle cx="1150" cy="510" r="4" fill="#5b26ff"/>
+<circle cx="1150" cy="524" r="4" fill="#ac26ff"/>
+<circle cx="1150" cy="538" r="4" fill="#fd26ff"/>
+<circle cx="1164" cy="440" r="4" fill="#26ffc7"/>
+<circle cx="1164" cy="454" r="4" fill="#26e4ff"/>
+<circle cx="1164" cy="468" r="4" fill="#2693ff"/>
+<circle cx="1164" cy="482" r="4" fill="#2642ff"/>
+<circle cx="1164" cy="496" r="4" fill="#5b26ff"/>
+<circle cx="1164" cy="510" r="4" fill="#ac26ff"/>
+<circle cx="1164" cy="524" r="4" fill="#fd26ff"/>
+<circle cx="1164" cy="538" r="4" fill="#ff26ae"/>
+<polyline points="20.0,742.0 58.0,742.0" fill="none" stroke="#cf222e" stroke-width="3.5" stroke-linejoin="round"/>
+<text x="66" y="746" font-size="12" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">5 V power</tspan></text>
+<polyline points="162.0,742.0 200.0,742.0" fill="none" stroke="#bc4c00" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="207.968" y="746" font-size="12" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">3.3 V</tspan></text>
+<polyline points="276.2,742.0 314.2,742.0" fill="none" stroke="#0969da" stroke-width="3" stroke-linejoin="round"/>
+<text x="322.192" y="746" font-size="12" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">signals</tspan></text>
+<polyline points="402.3,742.0 440.3,742.0" fill="none" stroke="#6e7781" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="4 3"/>
+<text x="448.272" y="746" font-size="12" text-anchor="start" xml:space="preserve"><tspan font-weight="400" fill="#59636e">sensed only</tspan></text>
+<text x="1180" y="746" font-size="11.5" text-anchor="end" xml:space="preserve"><tspan font-weight="400" fill="#59636e">Part numbers as in docs/bom.md; pins as in docs/pinmap.md</tspan></text>
+</svg>
