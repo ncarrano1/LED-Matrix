@@ -17,6 +17,8 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `effects.c` | Built-in animations: fire, particles, Game of Life |
 | `effects_xmas.c` | Eight Christmas animations |
 | `effects_carol.c` | The 3D city, and the two rides through it: Scrooge's flight and Santa's sleigh ride |
+| `effects_train.c` | The toy train: a lap round the Christmas tree from the locomotive |
+| `effects_draw.h` | Drawing and arithmetic helpers shared by those two files |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -186,7 +188,7 @@ arrive.
 
 ## Built-in animations
 
-Thirteen animations are drawn live by the board, pixel by pixel. Three
+Fourteen animations are drawn live by the board, pixel by pixel. Three
 general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
 app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
@@ -211,7 +213,8 @@ Eight more are Christmas scenes, in `effects_xmas.c`:
 | `greeting` | "MERRY CHRISTMAS * HO HO HO" scrolling in snow-capped red and green letters |
 | `snowflakes` | Six-armed snow crystals in three sizes drifting down at different depths, glinting as they fall, over fine distant snow |
 
-`ledmatrix.py animation christmas` adds all eight and both flights; the app has a button
+`ledmatrix.py animation christmas` adds all eight, both flights and the
+toy train; the app has a button
 for each and one for all.
 
 ![Christmas animations](../docs/img/christmas.png)
@@ -293,6 +296,51 @@ the bottom of the picture, and the city is not drawn there at all.
 The moon is placed by each flight: here dead ahead, and growing as the
 sleigh makes for it. The slideshow lets the ride run to its end before
 moving on.
+
+### The toy train (`train`, in `effects_train.c`)
+
+A lap of a toy railway round the Christmas tree, seen from the front of
+the locomotive 4.5 cm above the living-room floor. One lap takes 40
+seconds and joins up with itself, so it never cuts:
+
+1. Out of a cardboard-box tunnel onto the rug.
+2. Between presents that tower like buildings, each in its own paper.
+3. Under the tree: boughs overhead strung with fairy lights, and glass
+   baubles hanging down over the track.
+4. Past the fireplace, flames going, a stocking each side.
+5. Round a black-and-white cat. She watches the train come, lifts a paw,
+   pats the track just ahead of it, and whips her tail off the rails at
+   the last moment.
+6. Back into the tunnel.
+
+![The toy train](../docs/img/train.png)
+
+Lengths are in units of 10 cm; the room is 5.2 by 4 m. Each frame is
+built in layers, with a byte per pixel recording how far away the thing
+drawn there is, so that nearer things cover farther ones:
+
+1. Every pixel below the horizon is a point on the floor: rug, boards or
+   hearthstone, lit by the fire, the tree's lights and the locomotive's
+   lamp, and in deep shadow inside the tunnel.
+2. Every pixel above it is one of: the outside of the tree (a skirt of
+   boughs with a ragged lower edge), the underside of its boughs seen
+   from below, the roof of the tunnel, a wall of the room (wallpaper,
+   skirting board, fireplace, window, door, picture), or the ceiling.
+3. The track: a sleeper every 1.5 cm or so and two rails, as flat strips
+   close by and single lines far off.
+4. Upright things: 23 boxes turned any way (presents, the tunnel's sides,
+   a sofa, an armchair), the trunk and its stand, and ten baubles.
+5. The cat, drawn from ellipses and triangles at whatever size her
+   distance gives, with her leg and tail as jointed limbs in the room.
+6. The front of the locomotive and puffs from its chimney.
+
+The eye follows a closed smooth curve through 15 points at a steady
+28 cm a second, looks up a little under the tree and a good deal at the
+cat, and glances her way on the approach. The route was checked on a
+computer to pass no nearer than 8 cm to any present.
+
+On the board a frame takes 20 to 28 ms, 29 at worst, and none miss
+their slot.
 
 ### Frame pacing
 

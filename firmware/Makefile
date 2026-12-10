@@ -16,13 +16,14 @@ HDR     = hw.h display.h flash.h usb.h gamma_table.h effects.h
 OUT     = build/ledmatrix
 
 all: $(OUT).bin
-# effects_carol.c is the one heavy piece of arithmetic, so it alone is built for speed above all
-build/effects_carol.o: effects_carol.c effects.h Makefile
+# The 3D animations are the heavy arithmetic, so those files alone are built for speed above all
+HEAVY   = build/effects_carol.o build/effects_train.o
+build/effects_%.o: effects_%.c effects.h effects_draw.h Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) -O3 -ffast-math -c $< -o $@
-$(OUT).elf: $(SRC) $(HDR) build/effects_carol.o stm32f411ce.ld Makefile
+$(OUT).elf: $(SRC) $(HDR) $(HEAVY) stm32f411ce.ld Makefile
 	@mkdir -p build
-	$(CC) $(CFLAGS) $(SRC) build/effects_carol.o $(LDFLAGS) -lgcc -o $@
+	$(CC) $(CFLAGS) $(SRC) $(HEAVY) $(LDFLAGS) -lgcc -o $@
 	$(SIZE) $@
 $(OUT).bin: $(OUT).elf
 	$(OBJCOPY) -O binary $< $@

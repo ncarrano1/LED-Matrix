@@ -5,7 +5,7 @@
   ledmatrix.py upload a.jpg b.heic dir  crop to a square, shrink to 64x64, store and show (folders are searched)
                                         GIFs and videos (mp4, mov ...) are stored as clips, up to 20 s each
   ledmatrix.py animation NAME ...       add built-in animations to the slideshow: fire particles life,
-                                        tree snow lights peppermint sleigh hearth greeting snowflakes carol santa, or "christmas" for those ten
+                                        tree snow lights peppermint sleigh hearth greeting snowflakes carol santa train, or "christmas" for those eleven
   ledmatrix.py list                     slots that hold a photo
   ledmatrix.py show N                   jump to slot N ("test" for the test pattern)
   ledmatrix.py delete N [N ...]         remove photos
@@ -34,7 +34,7 @@ from serial.tools import list_ports
 VID, PID = 0x1209, 0x0001
 IMG_BYTES = 64 * 64 * 3
 INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU, CLIP_BEGIN, CLIP_FRAME, CLIP_END, CLIP_INFO, EFFECT_ADD = range(1, 17)
-EFFECTS = ('fire', 'particles', 'life', 'tree', 'snow', 'lights', 'peppermint', 'sleigh', 'hearth', 'greeting', 'snowflakes', 'carol', 'santa')
+EFFECTS = ('fire', 'particles', 'life', 'tree', 'snow', 'lights', 'peppermint', 'sleigh', 'hearth', 'greeting', 'snowflakes', 'carol', 'santa', 'train')
 CHRISTMAS = EFFECTS[3:]
 ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room left on the board', 5: 'the flash chip did not store the photo',
           4: 'data damaged on the way'}
