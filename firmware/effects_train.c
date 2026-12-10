@@ -110,6 +110,7 @@ typedef struct {
     float u, yaw, roll, hor, shake;
     uint32_t t;
     float eye_x, eye_z;
+    int8_t paw_side;            /* which foreleg the cat is reaching with: -1 or 1 as we see her */
 } tstate;
 typedef char tstate_fits[sizeof(tstate) <= FX_STATE_BYTES ? 1 : -1];
 #define TS ((tstate *)fx_state())
@@ -498,8 +499,9 @@ static void cat_eye(const catctx *k, float u, float v, int side, float lookx, fl
 
 /* `lookx`, `looky`: where she is looking (-1..1), which turns her whole head a little as well as her eyes.
  * `open`: her eyelids. `wide`: how far her pupils have opened. `twitch`: one ear flicking. `wiggle`: the
- * shuffle of her haunches before she pats. */
-static void cat(uint8_t *rgb, uint8_t *zb, float bx, float by, float s, int zq, float lookx, float looky, float open, float wide, float twitch, float wiggle, int warm)
+ * shuffle of her haunches before she pats. `reaching`: -1 or 1 if that foreleg (left or right as we see
+ * her) is off the ground and reaching out, when it is drawn by the caller and not here; else 0. */
+static void cat(uint8_t *rgb, uint8_t *zb, float bx, float by, float s, int zq, float lookx, float looky, float open, float wide, float twitch, float wiggle, int warm, int reaching)
 {
     catctx k = { rgb, zb, bx, by, s, zq > 7 ? zq - 6 : 1, warm };
     float hx = lookx * 0.16f, hy = -0.10f * wide + looky * 0.05f;        /* her head, turned toward what she watches and lowered as she fixes on it */
@@ -510,8 +512,10 @@ static void cat(uint8_t *rgb, uint8_t *zb, float bx, float by, float s, int zq, 
 
     /* nearest first: feet and the white socks of the forelegs */
     for (int e = -1; e <= 1; e += 2) {
-        fur(&k, 0.50f * (float)e, 0.21f, 0.42f, 0.24f, 0, 1, 0.5f);
-        fur(&k, 0.48f * (float)e, 0.60f, 0.28f, 0.40f, 0, 1, 0.5f);
+        if (e != reaching) {
+            fur(&k, 0.50f * (float)e, 0.21f, 0.42f, 0.24f, 0, 1, 0.5f);
+            fur(&k, 0.48f * (float)e, 0.60f, 0.28f, 0.40f, 0, 1, 0.5f);
+        }
         fur(&k, 1.26f * (float)e - sway, 0.19f, 0.44f, 0.21f, 0, 1, 0.5f);          /* hind feet, peeping out at each side */
     }
     /* the white of her face: two small whisker pads, the chin, and the blaze running up between the eyes */
@@ -519,7 +523,9 @@ static void cat(uint8_t *rgb, uint8_t *zb, float bx, float by, float s, int zq, 
     fur(&k, fx + 0.21f, 3.50f + fy, 0.27f, 0.23f, 1, 1, 0.5f);
     fur(&k, fx, 3.30f + fy, 0.22f, 0.16f, 1, 1, 0.5f);
     fur(&k, fx, 4.00f + fy, 0.11f, 0.52f, 1, 1, 0.6f);
-    for (int e = -1; e <= 1; e += 2) fur(&k, 0.48f * (float)e, 1.25f, 0.30f, 0.95f, 1, 0, 0.5f);       /* forelegs */
+    for (int e = -1; e <= 1; e += 2)                                                                    /* forelegs: the one on the ground, and the shoulder of one that is not */
+        if (e != reaching) fur(&k, 0.48f * (float)e, 1.25f, 0.30f, 0.95f, 1, 0, 0.5f);
+        else fur(&k, 0.50f * (float)e, 2.05f, 0.36f, 0.40f, 1, 0, 0.6f);
     /* head: a broad skull, and the long fur of the cheeks standing out at each side */
     fur(&k, hx, 4.06f + hy, 1.22f, 1.02f, 2, 0, 0.6f);
     fur(&k, hx - 0.96f, 3.66f + hy, 0.60f, 0.52f, 2, 0, 0.9f);
@@ -570,7 +576,7 @@ void train_init(void)
     float a[2], b[2];
     c->u = (float)NROUTE - 0.42f;               /* start in the dark of the tunnel */
     route_at(c->u, a); route_at(c->u + 0.1f, b);
-    c->yaw = fatan2(b[0] - a[0], b[1] - a[1]); c->roll = 0; c->hor = 27.0f; c->shake = 0; c->t = 0;
+    c->yaw = fatan2(b[0] - a[0], b[1] - a[1]); c->roll = 0; c->hor = 27.0f; c->shake = 0; c->t = 0; c->paw_side = 1;
 }
 
 #ifdef FX_HOST
@@ -885,22 +891,28 @@ void train_frame(uint8_t *rgb)
             float wide = smooth((12.0f - to_paw) / 5.0f) * (1.0f - smooth((-2.0f - to_paw) / 3.0f));       /* her pupils open as it comes */
             float wiggle = smooth((8.6f - to_paw) / 0.8f) * (1.0f - smooth((6.6f - to_paw) / 0.6f)) * fsin(ft * 1.7f);     /* the shuffle before the pat */
             float twitch = bump(((float)((t + 40u) % 97u) - 8.0f) * (1.0f / 6.0f));
-            cat(rgb, zb, px, py, s, zq_of(zc), lookx, 0.5f + 0.5f * at_cat, 0.86f * blink + 0.14f * wide * blink, wide, twitch, wiggle, warm);
+            cat(rgb, zb, px, py, s, zq_of(zc), lookx, 0.5f + 0.5f * at_cat, 0.86f * blink + 0.14f * wide * blink, wide, twitch, wiggle, warm, paw_out > 0.02f ? c->paw_side : 0);
         }
-        /* her near foreleg: from the shoulder out to the paw, which rests beside her, lifts, and pats the track */
-        float sx = CAT_X + (pp[0] - CAT_X) * 0.22f, sz = CAT_Z + (pp[1] - CAT_Z) * 0.22f;
-        float wx = sx + (pp[0] - sx) * paw_out, wz = sz + (pp[1] - sz) * paw_out, wy = 0.3f + 2.3f * paw_up;
+        /* The foreleg she pats with is one of the two she sits on: the one on the side the track is. It lifts
+         * from where it stands, swings out from the shoulder, comes down on the rails and goes back. While it
+         * is off the ground the cat above is drawn without that leg, and it is drawn here in its place. */
+        float side = (float)c->paw_side;
+        float shx = CAT_X + e.rx * 0.50f * side, shz = CAT_Z + e.rz * 0.50f * side;               /* her shoulder, and below it where the foot stands */
+        float wx = shx + (pp[0] - shx) * paw_out, wz = shz + (pp[1] - shz) * paw_out, wy = 0.22f + 2.3f * paw_up;
         if (paw_out > 0.02f) {
-            float jx = sx + (wx - sx) * 0.66f, jy = 2.3f + (wy + 0.25f - 2.3f) * 0.66f, jz = sz + (wz - sz) * 0.66f;       /* her wrist */
-            wlimb(rgb, &e, sx, 2.3f, sz, jx, jy, jz, 0.62f, 26, 26, 32);
-            wlimb(rgb, &e, jx, jy, jz, wx, wy + 0.25f, wz, 0.56f, 236, 232, 224);
+            float jx = shx + (wx - shx) * 0.66f, jy = 2.05f + (wy + 0.25f - 2.05f) * 0.66f, jz = shz + (wz - shz) * 0.66f;       /* her wrist */
+            wlimb(rgb, &e, shx, 2.05f, shz, jx, jy, jz, 0.60f, 22, 22, 28);
+            wlimb(rgb, &e, jx, jy, jz, wx, wy + 0.25f, wz, 0.56f, 236, 232, 224);               /* the white sock */
             if (wproj(&e, wx, wy, wz, &px, &py, &s, &zc)) {
-                ell(rgb, 0, px, py, 0.62f * s, 0.40f * s, 240, 238, 232, 0);
+                ell(rgb, 0, px, py, 0.50f * s, 0.32f * s, 240, 238, 232, 0);
                 if (wy > 0.9f) {                 /* lifted over us: the pads underneath */
-                    ell(rgb, 0, px, py + 0.05f * s, 0.22f * s, 0.16f * s, 232, 150, 160, 0);
-                    for (int k = -1; k <= 1; k++) ell(rgb, 0, px + 0.26f * s * (float)k, py - 0.17f * s + (k ? 0.05f * s : 0.0f), 0.1f * s, 0.09f * s, 232, 150, 160, 0);
-                } else for (int k = -1; k <= 1; k++) thin_line(rgb, px + 0.2f * s * (float)k, py - 0.05f * s, px + 0.24f * s * (float)k, py + 0.32f * s, 150, 150, 156, 200);     /* toes */
+                    ell(rgb, 0, px, py + 0.04f * s, 0.19f * s, 0.14f * s, 232, 150, 160, 0);
+                    for (int k = -1; k <= 1; k++) ell(rgb, 0, px + 0.22f * s * (float)k, py - 0.15f * s + (k ? 0.04f * s : 0.0f), 0.085f * s, 0.075f * s, 232, 150, 160, 0);
+                } else for (int k = -1; k <= 1; k++) thin_line(rgb, px + 0.16f * s * (float)k, py - 0.04f * s, px + 0.19f * s * (float)k, py + 0.26f * s, 150, 150, 156, 200);     /* toes */
             }
+        } else {
+            /* all four feet on the floor: choose the leg nearer the track for next time */
+            c->paw_side = (int8_t)((pp[0] - CAT_X) * e.rx + (pp[1] - CAT_Z) * e.rz >= 0 ? 1 : -1);
         }
     }
 
@@ -932,6 +944,6 @@ void train_cat_card(uint8_t *rgb, float size, float lookx, float looky, float op
 {
     static uint8_t zb[W * H];
     for (int i = 0; i < W * H; i++) { zb[i] = 200; rgb[i * 3] = (uint8_t)(i / W > 54 ? 70 : 44); rgb[i * 3 + 1] = (uint8_t)(i / W > 54 ? 44 : 56); rgb[i * 3 + 2] = (uint8_t)(i / W > 54 ? 26 : 48); }
-    cat(rgb, zb, 32.0f, 56.0f, size, 60, lookx, looky, open, wide, twitch, wiggle, 130);
+    cat(rgb, zb, 32.0f, 56.0f, size, 60, lookx, looky, open, wide, twitch, wiggle, 130, 0);
 }
 #endif

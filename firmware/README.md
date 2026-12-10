@@ -346,9 +346,14 @@ Her eyes are almond-shaped and tilted, with an iris paler toward the
 pupil, a shadow under the upper lid and a point of light. The pupils are
 slits when she is calm and open wide as the train comes. She follows it
 with her eyes and then her head, blinks slowly, flicks an ear, and
-shuffles her haunches just before she pats the track. The reaching leg
-is black to the wrist and white below, and the pads show when the paw is
-over you.
+shuffles her haunches just before she pats the track.
+
+The leg she pats with is one of the two forelegs she sits on, whichever
+is nearer the track. It lifts from where it stands, swings out from the
+shoulder, comes down on the rails and goes back; while it is off the
+ground she is drawn without that leg, and it is drawn separately as a
+jointed limb in the room. It is black to the wrist and white below, and
+the pads show when the paw is over you.
 
 ![The cat](../docs/img/train_cat.png)
 
