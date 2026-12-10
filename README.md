@@ -27,7 +27,7 @@ A phone clip of the slideshow moving through `peppermint`, `sleigh` and
 
 <img src="docs/img/photos/clip.webp" width="400" alt="The panel playing the peppermint, sleigh and hearth animations">
 
-The same clip as a video file, without sound:
+The same clip is in the repository as an MP4 without sound, to download:
 [docs/img/photos/clip.mp4](docs/img/photos/clip.mp4).
 
 The driver board is mounted on the back of the stand. The ribbon cable
