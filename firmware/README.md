@@ -20,7 +20,8 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `effects_xmas.c` | Eight Christmas animations |
 | `effects_carol.c` | The 3D city, and the two rides through it: Scrooge's flight and Santa's sleigh ride |
 | `effects_train.c` | The toy train: a lap round the Christmas tree from the locomotive |
-| `effects_draw.h` | Drawing and arithmetic helpers shared by those two files |
+| `effects_winter.c` | Five more Christmas scenes: snow globe, frosty window, sweater, bauble, northern lights |
+| `effects_draw.h` | Drawing and arithmetic helpers shared by those three files |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -190,7 +191,7 @@ arrive.
 
 ## Built-in animations
 
-Fourteen animations are drawn live by the board, pixel by pixel. Three
+Nineteen animations are drawn live by the board, pixel by pixel. Three
 general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
 app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
@@ -369,6 +370,60 @@ computer to pass no nearer than 8 cm to any present.
 
 On the board a frame takes 20 to 29 ms, 31 at worst (the cat close up),
 and none miss their slot.
+
+### Five winter scenes (`effects_winter.c`)
+
+| Animation | What it shows |
+|---|---|
+| `globe` | A snow globe on a wooden base: a cottage with lit windows, a fir tree with lights, and a lamp, under a glass dome. About every 20 seconds it is picked up and shaken |
+| `frost` | A window seen from outside, with a candle on the sill and a tree's lights out of focus behind. Frost ferns grow across the glass, then the candle's warmth melts them away |
+| `sweater` | A Christmas sweater being knitted: 16 x 16 stitches, made one at a time along the needle, in bands of reindeer, snowflakes, trees and hearts |
+| `bauble` | A red glass ball hanging from a fir branch, turning slowly on its thread, with the room reflected in it |
+| `aurora` | The northern lights over a log cabin in the snow, with pines, chimney smoke and now and then a shooting star |
+
+![The five winter scenes](../docs/img/winter.png)
+
+**Snow globe.** The 150 flakes are particles in water. A shake sets the
+water turning and tumbling; each flake is dragged toward the speed of
+the water where it is, plus its own slow sinking speed, and slides along
+the glass when it reaches it. While the water is still turning a flake
+cannot settle. Once it has calmed, a flake that lands on the roof, the
+tree or the ground stays there, and fresh snow lies at most two flakes
+deep. The next shake lifts it all again.
+
+**Frost.** The frost is grown, not drawn. A crystal starts on the frame,
+the four corners first, and its tip creeps across the glass, wandering
+slightly. Every couple of pixels it puts out a side shoot at about 60
+degrees, to the left and right in turn, and each shoot does the same on
+a smaller scale. A tip stops when it meets ice that is already there, so
+the ferns fit round one another and no two windows come out alike. Glass
+next to a crystal mists over, and a fine rime creeps in from the frame.
+The thaw spreads outward from the candle flame with a ragged edge, and
+drops run down from it leaving clear tracks. One freeze and thaw takes
+about 27 seconds, and the animation is given at least that long.
+
+**Sweater.** Each stitch is a 4 x 4 pixel V of yarn: the left arm lit,
+the right arm in its shadow, the hollow between them darker. The pattern
+is a list of bands, each a few rows of text in the source, so it is easy
+to change.
+
+**Bauble.** For every pixel of the ball the firmware works out which way
+a ray from the eye would bounce off a mirrored sphere, and looks up what
+the room has in that direction: the window behind the viewer lands in
+the middle, the fire to one side, the tree to the other, and the rest of
+the room is squeezed in round the rim. The red glass colours what it
+reflects, but lamps, flames and the window keep their own colours. The
+painted band of snowflakes turns with the ball while the reflection
+stays put, and the whole thing swings slightly.
+
+**Northern lights.** Each of three curtains is a wavy line across the
+sky with rays standing up from it, green at the foot and violet higher
+up. The rays drift along the curtain and it brightens and fades in
+patches. The snow, the cabin roof and the far hills take their colour
+from the sky above them.
+
+On the board these take 13 to 22 ms a frame (the bauble is the slowest),
+so all five run at the full 28.8 frames a second.
 
 ### Frame pacing
 

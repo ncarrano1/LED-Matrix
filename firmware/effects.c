@@ -4,7 +4,8 @@
 #define H 64
 
 const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
-                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol", "santa", "train" };
+                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol", "santa", "train",
+                                             "globe", "frost", "sweater", "bauble", "aurora" };
 
 float fx_dt = 1.0f;
 static uint32_t rng_state = 0x1234567u;
@@ -265,6 +266,7 @@ void effect_init(unsigned id, uint32_t seed)
     else if (id == FX_CAROL) carol_init();
     else if (id == FX_SANTA) santa_init();
     else if (id == FX_TRAIN) train_init();
+    else if (id >= FX_GLOBE && id <= FX_AURORA) winter_init(id);
     else xmas_init(id);
 }
 
@@ -276,6 +278,7 @@ void effect_frame(unsigned id, uint8_t *rgb)
     else if (id == FX_CAROL) carol_frame(rgb);
     else if (id == FX_SANTA) santa_frame(rgb);
     else if (id == FX_TRAIN) train_frame(rgb);
+    else if (id >= FX_GLOBE && id <= FX_AURORA) winter_frame(id, rgb);
     else xmas_frame(id, rgb);
 }
 
@@ -283,12 +286,14 @@ void effect_frame(unsigned id, uint8_t *rgb)
  * time, so motion is even. Five refreshes is 34.7 ms, about 29 frames a second. */
 unsigned effect_cadence(unsigned id) { (void)id; return 5u; }
 
-/* Two of them tell a story with a beginning and an end, and should not be cut off part-way. */
+/* Some of them tell a story with a beginning and an end, and should not be cut off part-way. */
 uint32_t effect_min_ms(unsigned id)
 {
     if (id == FX_CAROL) return 54000u;          /* one full circuit of the flight */
     if (id == FX_SANTA) return 45500u;          /* the whole ride, from the sack to the moon */
     if (id == FX_TRAIN) return 41000u;          /* one lap of the track */
     if (id == FX_GREETING) return 13500u;       /* the whole message once */
+    if (id == FX_GLOBE) return 14000u;          /* long enough to see it shaken and the snow begin to settle */
+    if (id == FX_FROST) return 27000u;          /* the window freezing over and thawing again */
     return 0;
 }
