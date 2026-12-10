@@ -7,6 +7,40 @@ that holds the panel at 60 degrees.
 
 ![Board render](docs/img/render_iso.png)
 
+## Photos
+
+The finished build: the panel on its printed stand, running four of the
+built-in animations.
+
+<p>
+  <img src="docs/img/photos/panel_tree.jpg" width="24%" alt="The panel showing the Christmas tree animation">
+  <img src="docs/img/photos/panel_snow.jpg" width="24%" alt="The panel showing the snow scene with a cabin and a snowman">
+  <img src="docs/img/photos/panel_frost.jpg" width="24%" alt="The panel showing the frosty window animation">
+  <img src="docs/img/photos/panel_globe.jpg" width="24%" alt="The panel, seen from the side, showing the snow globe animation">
+</p>
+
+Left to right: `tree`, `snow`, `frost` and `globe`. The animations are
+described in [firmware/README.md](firmware/README.md).
+
+A phone clip of the slideshow moving through `peppermint`, `sleigh` and
+`hearth`:
+
+<img src="docs/img/photos/clip.webp" width="400" alt="The panel playing the peppermint, sleigh and hearth animations">
+
+The same clip as a video file, without sound:
+[docs/img/photos/clip.mp4](docs/img/photos/clip.mp4).
+
+The driver board is mounted on the back of the stand. The ribbon cable
+and the four-wire power lead go to the panel, and the barrel jack brings
+in 5 V. The green LED shows power and the amber one is the status LED.
+The board sits with its power connectors at the bottom, so its labels
+read upside down in the close-up.
+
+<p>
+  <img src="docs/img/photos/stand_back.jpg" width="35%" alt="Back of the stand with the driver board, the ribbon cable and the power leads">
+  <img src="docs/img/photos/board_closeup.jpg" width="62%" alt="Close-up of the driver board on the stand">
+</p>
+
 ## What is here
 
 | Folder | Contents |
