@@ -31,7 +31,29 @@ static uint16_t oe_ticks[SLOTS], slot_us[SLOTS];
 static uint8_t flip, bright = 50, balance[3] = { 100, 100, 100 };
 static uint16_t lut[3][256];                /* sRGB byte -> 10-bit linear, with brightness and balance applied */
 
-static unsigned row, slot, frame;           /* the slot whose data is in the panel's shift registers */
+static unsigned row, slot;                  /* the slot whose data is in the panel's shift registers */
+static volatile uint32_t frame;             /* refreshes since power-up */
+
+/* How the 64 bytes of a row are clocked into the panel.
+ *
+ * By hand (clock_in below): the interrupt writes each byte and toggles the clock itself. Simple, but it
+ * keeps the processor busy for about 40 % of all time.
+ *
+ * By hardware (shift_start): TIM1 makes exactly 64 clock pulses on PA7 and, just after the start of each
+ * one, asks DMA2 to copy the next byte to the six data pins. The interrupt only starts it off. This is
+ * used if a self-test at start-up shows it working; otherwise the firmware carries on by hand. */
+static uint8_t use_dma, selftest[4];       /* self-test: clock edges seen, wrong bytes, bytes left unsent, timer running / clock left high */
+#define SHIFT_PERIOD 16u        /* timer ticks of 1/96 us per pixel: 6 MHz */
+#define SHIFT_RISE   10u        /* the clock goes high this many ticks in; the data changes at about tick 5 */
+
+static inline void shift_start(const uint8_t *p)
+{
+    DMA2_LIFCR = 0x3Du << 16;                   /* clear stream 2's flags */
+    DMA2_S2M0AR = (uint32_t)p;
+    DMA2_S2NDTR = W;
+    DMA2_S2CR |= 1u;                            /* it switches itself off after the 64th byte */
+    TIM_CR1(TIM1) = (1u << 3) | 1u;             /* one burst, start */
+}
 
 static inline void clock_in(const uint8_t *p)
 {
@@ -72,7 +94,7 @@ void TIM2_IRQHandler(void)
     }
     /* slot 0 carries bit 1 in frames 0 and 2, bit 0 in frame 1 */
     unsigned bit = slot ? slot + 1u : ((frame & 1u) ? 0u : 1u);
-    clock_in(buf[front][bit][row]);
+    if (use_dma) shift_start(buf[front][bit][row]); else clock_in(buf[front][bit][row]);
 }
 
 static void build_lut(void)
@@ -96,7 +118,7 @@ void display_set_balance(uint8_t r, uint8_t g, uint8_t b)
 
 void display_set_flip(uint8_t f) { flip = f; }
 
-void display_show(const uint8_t *rgb)
+void display_prepare(const uint8_t *rgb)
 {
     while (swap_request) { }                /* a previous picture is still waiting for the frame boundary */
     uint8_t (*dst)[H / 2][W] = buf[front ^ 1u];
@@ -121,9 +143,87 @@ void display_show(const uint8_t *rgb)
             }
         }
     }
+}
+
+uint32_t display_refresh_count(void) { return frame; }
+
+/* The prepared picture goes up at the start of refresh number `refresh`. This returns as soon as that is
+ * arranged, one refresh early, so the caller can get on with drawing the next picture meanwhile. */
+void display_present(uint32_t refresh)
+{
+    while ((int32_t)(frame + 1u - refresh) < 0) { }
+    swap_request = 1;
+}
+
+void display_show(const uint8_t *rgb)
+{
+    display_prepare(rgb);
     swap_request = 1;
     while (swap_request) { }
 }
+
+/* Set TIM1 and DMA2 up for shift_start, then prove it works before trusting the picture to it: run one
+ * burst slowly enough to watch, and check that PA7 rises exactly 64 times with the right byte on the data
+ * pins each time. OE is high throughout and nothing is latched, so the panel stays dark. */
+static int shift_selftest(void)
+{
+    static uint8_t pattern[W];
+    for (unsigned i = 0; i < W; i++) pattern[i] = (uint8_t)((i * 37u + 11u) & 0x3Fu);
+
+    RCC_APB2ENR |= 1u;                          /* TIM1 */
+    RCC_AHB1ENR |= 1u << 22;                    /* DMA2 */
+    (void)RCC_AHB1ENR;
+    DMA2_S2CR = 0;
+    while (DMA2_S2CR & 1u) { }
+    DMA2_S2PAR = GPIOA + 0x14u;                 /* the low byte of port A's output register */
+    DMA2_S2CR = (6u << 25) | (3u << 16) | (1u << 10) | (1u << 6);      /* TIM1_CH2 request, high priority, step through memory, memory to pin */
+
+    /* PA7 = TIM1_CH1N (AF1): low for the first SHIFT_RISE ticks of each period, then high */
+    TIM_CR1(TIM1)   = 0;
+    TIM_ARR(TIM1)   = SHIFT_PERIOD - 1u;
+    TIM_RCR(TIM1)   = W - 1u;                   /* the burst is 64 periods long */
+    TIM_CCR1(TIM1)  = SHIFT_RISE;
+    TIM_CCR2(TIM1)  = 1;                        /* the data request comes one tick into each period */
+    TIM_CCMR1(TIM1) = 7u << 4;                  /* channel 1: PWM mode 2, low until the compare value and high after it */
+    TIM_CCER(TIM1)  = 1u << 2;                  /* the CH1N pin on. With the main CH1 output off it follows the PWM directly, not inverted */
+    TIM_BDTR(TIM1)  = 1u << 15;                 /* outputs enabled */
+    TIM_DIER(TIM1)  = 1u << 10;                 /* channel 2 compare makes the DMA request */
+    TIM_PSC(TIM1)   = 9599;                     /* for the test: 100 us a tick, so a period is 1.6 ms */
+    TIM_EGR(TIM1)   = 1;
+    TIM_SR(TIM1)    = 0;
+    AFRL(GPIOA)     = (AFRL(GPIOA) & ~(0xFu << 28)) | (1u << 28);
+    MODER(GPIOA)    = (MODER(GPIOA) & ~(3u << 14)) | (2u << 14);
+
+    shift_start(pattern);
+    unsigned edges = 0, wrong = 0, last = 0;
+    uint32_t t0 = ticks;
+    while (ticks - t0 < 250u) {
+        unsigned now = (IDR(GPIOA) >> 7) & 1u;
+        if (now && !last) {                     /* the clock just rose: the data pins must already hold this byte */
+            if (edges >= W || (ODR(GPIOA) & 0x3Fu) != pattern[edges]) wrong++;
+            edges++;
+        }
+        last = now;
+        if (!(TIM_CR1(TIM1) & 1u) && edges) break;      /* the timer has stopped itself */
+    }
+    int ok = edges == W && !wrong && DMA2_S2NDTR == 0 && !(TIM_CR1(TIM1) & 1u) && !((IDR(GPIOA) >> 7) & 1u);
+    selftest[0] = (uint8_t)edges; selftest[1] = (uint8_t)wrong; selftest[2] = (uint8_t)DMA2_S2NDTR;
+    selftest[3] = (uint8_t)(((TIM_CR1(TIM1) & 1u) << 1) | ((IDR(GPIOA) >> 7) & 1u));
+    TIM_CR1(TIM1) = 0;
+    DMA2_S2CR &= ~1u;
+    TIM_PSC(TIM1) = 0;                          /* full speed from now on */
+    TIM_EGR(TIM1) = 1;
+    TIM_SR(TIM1)  = 0;
+    ODR8(GPIOA) = 0;
+    if (!ok) {                                  /* hand PA7 back to the plain output it was */
+        MODER(GPIOA) = (MODER(GPIOA) & ~(3u << 14)) | (1u << 14);
+        TIM_BDTR(TIM1) = 0;
+    }
+    return ok;
+}
+
+int display_uses_dma(void) { return use_dma; }
+const uint8_t *display_selftest(void) { return selftest; }
 
 /* Some 64x64 panels use FM6126A-type drivers, which stay dark until two registers are written.
  * Panels with plain shift-register drivers ignore this. */
@@ -165,6 +265,7 @@ void display_init(void)
     PUPDR(GPIOB)  &= ~(0x0Fu | (0x03FFu << 8));
 
     fm6126_init();
+    use_dma = (uint8_t)shift_selftest();
 
     for (unsigned s = 0; s < SLOTS; s++) {
         uint32_t ticks_ = s ? (UNIT_TICKS << (s - 1u)) : UNIT_TICKS;

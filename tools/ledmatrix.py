@@ -380,6 +380,14 @@ def main(a):
         print('flash status registers: %02X %02X %02X; crystal %s' % (d[0], d[1], d[2], 'running' if d[3] else 'NOT running'))
         if len(d) >= 5:
             print('last clip or animation frame took %d ms' % d[4])
+        if len(d) >= 8:
+            print('slowest animation frame since it started: %d ms; frames that missed their turn: %d' % (d[5], d[6] | (d[7] << 8)))
+        if len(d) >= 10:
+            print('rows are clocked out to the panel by', 'timer and DMA hardware' if d[9] else 'the processor itself (hardware self-test failed)')
+        if len(d) >= 14:
+            print('self-test: %d clock pulses (64 expected), %d wrong bytes, %d bytes unsent, flags %d' % (d[10], d[11], d[12], d[13]))
+        if len(d) >= 9 and d[8]:
+            print('pace: %d refreshes a frame (%.1f frames a second)' % (d[8], 1000.0 / (d[8] * 6.944)))
     elif c == 'dfu':
         b.cmd(DFU)
         print('The board is restarting into its USB loader. Now run: make -C firmware dfu')

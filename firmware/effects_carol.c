@@ -17,11 +17,18 @@
 #define ST 6                    /* width of a street */
 #define ORG 2000                /* the flight happens around here, well away from zero */
 #define SCALE 40.0f             /* pixels per unit of height at distance 1 */
-#define FAR 135.0f
+#ifndef REFINE_Z
+#define REFINE_Z 60.0f        /* building edges nearer than this are located exactly */
+#define REFINE_FALL 1        /* ... including the far edges of roofs */
+#define HALF_Z 90.0f         /* beyond this, every other column borrows its neighbour's sample */
+#define GROW 0.085f          /* each step is this fraction of the distance already covered */
+#endif
+#define FAR 120.0f
 #define AZ 40.743665f           /* sky pixels per radian: 256 to the full turn */
 #define NSNOW 36
 #define NSPARK 18
-#define SEG_FRAMES 70           /* frames between waypoints */
+#define SPEED 0.26f             /* units flown per frame of FX_FRAME_MS: about 8 a second */
+#define LOOK_AHEAD 7.0f         /* the eye is turned toward the point this far along the path */
 
 enum { HOUSE, CHURCH, FACTORY, SQUARE };
 enum { K_STREET, K_ROOF, K_CHIMNEY, K_STONE, K_SNOW, K_FLAT };
@@ -141,9 +148,10 @@ static float lamp_light(float lx, float lz)
 /* colour of the top of whatever is at a sample: street, snowy roof, chimney */
 static void top_colour(const sample *s, float wx, float wz, int *rgb)
 {
-    int n = (int)(hash2((int)(wx * 2.0f), (int)(wz * 2.0f)) & 7u);
+    int n = 0;
     switch (s->kind) {
     case K_STREET: case K_SNOW: {
+        n = (int)(hash2((int)(wx * 2.0f), (int)(wz * 2.0f)) & 7u);
         float lx = s->lx, lz = s->lz;
         int r = 30 + n, g = 29 + n, b = 37 + n;                     /* wet cobbles */
         float edge = lx < ST ? (lx < 3.0f ? lx : ST - lx) : (lz < 3.0f ? lz : ST - lz);
@@ -250,6 +258,7 @@ void carol_init(void)
 
 #ifdef FX_HOST
 /* for the preview program: how far the eye is above the city, to check the path never clips a building */
+float carol_u(void) { return C->u; }
 float carol_clearance(void)
 {
     float p[3]; sample s;
@@ -290,7 +299,7 @@ static void soft_disc(uint8_t *rgb, float cx, float cy, float rad, int r, int g,
 }
 static void thick_line(uint8_t *rgb, float x0, float y0, float x1, float y1, float w0, float w1, int r, int g, int b, int k)
 {
-    int n = (int)(fmax_(fabs_(x1 - x0), fabs_(y1 - y0)) * 1.5f) + 1;
+    int n = (int)fmax_(fabs_(x1 - x0), fabs_(y1 - y0)) + 1;
     for (int i = 0; i <= n; i++) {
         float f = (float)i / (float)n;
         soft_disc(rgb, x0 + (x1 - x0) * f, y0 + (y1 - y0) * f, (w0 + (w1 - w0) * f) * 0.5f + 0.4f, r, g, b, k * 3, 0);
@@ -371,98 +380,143 @@ static void sleeve(uint8_t *rgb, float x0, float y0, float x1, float y1, float w
         }
 }
 
+/* ---------------------------------------------------------------- the walk outward, one column at a time */
+typedef struct {
+    uint8_t *rgb, *zbuf;
+    float cam_h;
+    /* per column: how far up the picture is filled, the height at the last step, and what stood there
+     * (its colour is only worked out if some of it turns out to be visible) */
+    float ybuf[W], hprev[W], pwx[W], pwz[W];
+    sample prev[W];
+} walk;
+
+/* Take one step in a column: s is what stands at (wx, wz), a distance z out along the line of sight. */
+static void column_step(walk *k, int col, const sample *s, float wx, float wz, float z, float hor)
+{
+    float invz = SCALE / z, zs = z * (1.0f / SCALE), yb = k->ybuf[col];
+    int fog = (int)(z * (256.0f / FAR)), clear = 256 - fog, fr = 30 * fog, fg = 24 * fog, fb = 30 * fog, zq = (int)(z * 1.8f);
+    if (zq > 254) zq = 254;
+    /* 1: more of the surface we were already over (street or roof), as it stretches away */
+    float ya = hor + (k->cam_h - k->hprev[col]) * invz;
+    if (ya < yb) {
+        int y0 = ya < 0 ? 0 : (int)ya, y1 = (int)yb, pc[3];
+        if (y0 < y1) {
+            top_colour(&k->prev[col], k->pwx[col], k->pwz[col], pc);
+            uint8_t r = sat8((pc[0] * clear + fr) >> 8), g = sat8((pc[1] * clear + fg) >> 8), b = sat8((pc[2] * clear + fb) >> 8);
+            uint8_t *px = k->rgb + (y0 * W + col) * 3, *zb = k->zbuf + y0 * W + col;
+            for (int y = y0; y < y1; y++, px += W * 3, zb += W) { px[0] = r; px[1] = g; px[2] = b; *zb = (uint8_t)zq; }
+        }
+        yb = ya;
+    }
+    /* 2: a step up is a wall */
+    if (s->h > k->hprev[col]) {
+        float yt = hor + (k->cam_h - s->h) * invz;
+        if (yt < yb) {
+            int y0 = yt < 0 ? 0 : (int)yt, y1 = (int)yb;
+            /* a roof rising gently away from the eye is roof, not a row of tiny walls */
+            int slope = (s->kind == K_ROOF || s->kind == K_FLAT) && k->hprev[col] >= s->base - 0.05f;
+            uint8_t *px = k->rgb + (y0 * W + col) * 3, *zb = k->zbuf + y0 * W + col;
+            if (slope || !s->b) {
+                int pc[3];
+                top_colour(s, wx, wz, pc);
+                uint8_t r = sat8((pc[0] * clear + fr) >> 8), g = sat8((pc[1] * clear + fg) >> 8), b = sat8((pc[2] * clear + fb) >> 8);
+                for (int y = y0; y < y1; y++, px += W * 3, zb += W) { px[0] = r; px[1] = g; px[2] = b; *zb = (uint8_t)zq; }
+            } else {
+                wall wl;
+                int c3[3], roofc[3], have_roof = 0;
+                wall_setup(s, wx, wz, &wl);
+                float wy = k->cam_h - ((float)y0 + 0.5f - hor) * zs;
+                for (int y = y0; y < y1; y++, px += W * 3, zb += W, wy -= zs) {
+                    if (wy <= s->h) wall_pixel(s, &wl, wy, c3);
+                    else { if (!have_roof) { top_colour(s, wx, wz, roofc); have_roof = 1; } c3[0] = roofc[0]; c3[1] = roofc[1]; c3[2] = roofc[2]; }
+                    px[0] = sat8((c3[0] * clear + fr) >> 8); px[1] = sat8((c3[1] * clear + fg) >> 8); px[2] = sat8((c3[2] * clear + fb) >> 8);
+                    *zb = (uint8_t)zq;
+                }
+            }
+            yb = yt;
+        }
+    }
+    k->ybuf[col] = yb;
+    k->hprev[col] = s->h;
+    k->prev[col] = *s; k->pwx[col] = wx; k->pwz[col] = wz;
+}
+
 /* ---------------------------------------------------------------- one frame */
 void carol_frame(uint8_t *rgb)
 {
     cstate *c = C;
     uint32_t t = c->t++;
 
-    /* where the eye is, and where it will be in a moment: that gives the direction of flight */
+    /* Where the eye is. The path is flown at a steady speed: `rate` is how many units of ground one unit
+     * of the path's own measure covers here, and dividing by it evens out the long and short stretches. */
     float p[3], q[3];
-    path_at(c->u, p); path_at(c->u + 0.12f, q);
-    c->u += (float)(fx_elapsed_frames ? fx_elapsed_frames : 1) / SEG_FRAMES;      /* keep to real time if frames are slow */
+    path_at(c->u, p); path_at(c->u + 0.02f, q);
+    float rate = fsqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])) * 50.0f;
+    if (rate < 4.0f) rate = 4.0f;
+    float dt = fx_dt > 0.2f && fx_dt < 4.0f ? fx_dt : 1.0f;
+    c->u += SPEED * dt / rate;
     if (c->u >= (float)NPATH) c->u -= (float)NPATH;
+    path_at(c->u, p); path_at(c->u + LOOK_AHEAD / rate, q);          /* look toward where we are going */
     float want = fatan2(q[0] - p[0], q[1] - p[1]), dyaw = want - c->yaw;
     while (dyaw > 3.14159265f) dyaw -= 6.2831853f;
     while (dyaw < -3.14159265f) dyaw += 6.2831853f;
-    c->yaw += dyaw * 0.22f;
-    c->roll += (dyaw * 0.9f - c->roll) * 0.12f;                     /* bank into the turns */
+    c->yaw += dyaw * 0.16f * dt;
+    c->roll += (dyaw * 1.0f - c->roll) * 0.08f * dt;                 /* bank into the turns, easing in and out */
     float climb = (q[2] - p[2]) / (fabs_(q[0] - p[0]) + fabs_(q[1] - p[1]) + 0.5f);
     float hor_want = 27.0f + climb * 26.0f - (p[2] - 6.0f) * 0.30f; /* look down when high, and along the dive or climb */
-    c->hor += (hor_want - c->hor) * 0.15f;
+    c->hor += (hor_want - c->hor) * 0.10f * dt;
 
-    float cx = p[0], cz = p[1], cam_h = p[2] + fsin((float)t * 0.11f) * 0.25f;
+    float cx = p[0], cz = p[1], cam_h = p[2] + fsin((float)t * 0.07f) * 0.18f;
     float fx = fsin(c->yaw), fz = fcos(c->yaw), rx = fz, rz = -fx;
     const float T = 32.0f / SCALE;                                  /* half the width of the view at distance 1 */
 
-    /* per column: how far up the picture is filled, and what the last step stood on (its colour is only
-     * worked out if some of it turns out to be visible) */
-    float ybuf[W], hprev[W], pwx[W], pwz[W];
-    sample prev[W];
-    for (int i = 0; i < W; i++) { ybuf[i] = (float)H; hprev[i] = 0; prev[i].kind = K_STREET; prev[i].lx = 3; prev[i].lz = 3; prev[i].b = 0; pwx[i] = cx; pwz[i] = cz; }
+    walk w;
+    w.rgb = rgb; w.zbuf = c->zbuf; w.cam_h = cam_h;
+    for (int i = 0; i < W; i++) {
+        w.ybuf[i] = (float)H; w.hprev[i] = 0; w.pwx[i] = cx; w.pwz[i] = cz;
+        w.prev[i].kind = K_STREET; w.prev[i].lx = 3; w.prev[i].lz = 3; w.prev[i].b = 0; w.prev[i].h = 0; w.prev[i].base = 0;
+    }
     for (unsigned i = 0; i < W * H; i++) c->zbuf[i] = 255;
 
     /* walk outward: fine steps close by, where a street is many pixels wide, longer ones far off in the murk */
-    for (float z = 0.6f, dz = 0.45f; z < FAR; z += dz, dz = z * 0.085f > 0.45f ? z * 0.085f : 0.45f) {
-        float lx = cx + (fx - rx * T) * z, lz = cz + (fz - rz * T) * z;
-        float sx = rx * T * z * (2.0f / W), sz = rz * T * z * (2.0f / W);
-        float invz = SCALE / z, zs = z / SCALE;
-        int fog = (int)(z * (256.0f / FAR)), clear = 256 - fog, fr = 30 * fog, fg = 24 * fog, fb = 30 * fog, zq = (int)(z * 1.8f);
-        if (zq > 254) zq = 254;
-        int open = 0;
-        for (int col = 0; col < W; col++, lx += sx, lz += sz) {
-            float yb = ybuf[col];
-            if (yb <= 0) continue;
+    /* High over the roofs nothing can be in view for the first stretch: even the lowest line of sight has
+     * not come down to rooftop height yet. Start the walk where it first could. */
+    float z0 = (cam_h - 30.0f) * 0.85f;
+    if (z0 < 0.6f) z0 = 0.6f;
+    float zprev = z0 * 0.5f;
+    for (float z = z0, dz = 0.45f; z < FAR; zprev = z, z += dz, dz = z * GROW > 0.45f ? z * GROW : 0.45f) {
+        float ex = fx - rx * T, ez = fz - rz * T, kx = rx * T * (2.0f / W), kz = rz * T * (2.0f / W);
+        int open = 0, fresh = 0;
+        sample s;
+        for (int col = 0; col < W; col++) {
+            if (w.ybuf[col] <= 0) { fresh = 0; continue; }
             open = 1;
+            float dirx = ex + kx * (float)col, dirz = ez + kz * (float)col;       /* this column's line of sight */
             float hor = c->hor + c->roll * (float)(col - 32);
-            sample s;
-            city(lx, lz, &s);
-            /* 1: more of the surface we were already over (street or roof), as it stretches away */
-            float ya = hor + (cam_h - hprev[col]) * invz;
-            if (ya < yb) {
-                int y0 = ya < 0 ? 0 : (int)ya, y1 = (int)yb, pc[3];
-                if (y0 < y1) {
-                    top_colour(&prev[col], pwx[col], pwz[col], pc);
-                    uint8_t r = sat8((pc[0] * clear + fr) >> 8), g = sat8((pc[1] * clear + fg) >> 8), b = sat8((pc[2] * clear + fb) >> 8);
-                    uint8_t *px = rgb + (y0 * W + col) * 3, *zb = c->zbuf + y0 * W + col;
-                    for (int y = y0; y < y1; y++, px += W * 3, zb += W) { px[0] = r; px[1] = g; px[2] = b; *zb = (uint8_t)zq; }
+            /* far off, where a building is only a few pixels wide and half lost in fog, every other column
+             * borrows its neighbour's answer */
+            if (z > HALF_Z && (col & 1) && fresh) fresh = 0;
+            else { city(cx + dirx * z, cz + dirz * z, &s); fresh = 1; }
+            /* A building's edge lies somewhere between the last step and this one. Near by, where a step is
+             * several pixels, find it properly by halving the gap a few times: otherwise walls and roof edges
+             * would jump from step to step as we move. */
+            float diff = s.h - w.hprev[col];
+            if ((diff > 0.7f || diff < -0.7f) && z < REFINE_Z && (diff > 0 || REFINE_FALL) && s.kind != K_CHIMNEY && w.prev[col].kind != K_CHIMNEY) {
+                float lo = zprev, hi = z, was = w.hprev[col];
+                sample m, edge = s;
+                for (int i = z < 20.0f ? 4 : 2; i > 0; i--) {
+                    float mid = (lo + hi) * 0.5f;
+                    city(cx + dirx * mid, cz + dirz * mid, &m);
+                    float dm = m.h - was;
+                    if (diff > 0 ? dm > 0.35f : dm < -0.35f) { hi = mid; edge = m; } else lo = mid;
                 }
-                yb = ya;
+                column_step(&w, col, &edge, cx + dirx * hi, cz + dirz * hi, hi, hor);
             }
-            /* 2: a step up is a wall */
-            if (s.h > hprev[col]) {
-                float yt = hor + (cam_h - s.h) * invz;
-                if (yt < yb) {
-                    int y0 = yt < 0 ? 0 : (int)yt, y1 = (int)yb;
-                    /* a roof rising gently away from the eye is roof, not a row of tiny walls */
-                    int slope = (s.kind == K_ROOF || s.kind == K_FLAT) && hprev[col] >= s.base - 0.05f;
-                    uint8_t *px = rgb + (y0 * W + col) * 3, *zb = c->zbuf + y0 * W + col;
-                    if (slope || !s.b) {
-                        int pc[3];
-                        top_colour(&s, lx, lz, pc);
-                        uint8_t r = sat8((pc[0] * clear + fr) >> 8), g = sat8((pc[1] * clear + fg) >> 8), b = sat8((pc[2] * clear + fb) >> 8);
-                        for (int y = y0; y < y1; y++, px += W * 3, zb += W) { px[0] = r; px[1] = g; px[2] = b; *zb = (uint8_t)zq; }
-                    } else {
-                        wall wl;
-                        int w[3], roofc[3], have_roof = 0;
-                        wall_setup(&s, lx, lz, &wl);
-                        float wy = cam_h - ((float)y0 + 0.5f - hor) * zs;
-                        for (int y = y0; y < y1; y++, px += W * 3, zb += W, wy -= zs) {
-                            if (wy <= s.h) wall_pixel(&s, &wl, wy, w);
-                            else { if (!have_roof) { top_colour(&s, lx, lz, roofc); have_roof = 1; } w[0] = roofc[0]; w[1] = roofc[1]; w[2] = roofc[2]; }
-                            px[0] = sat8((w[0] * clear + fr) >> 8); px[1] = sat8((w[1] * clear + fg) >> 8); px[2] = sat8((w[2] * clear + fb) >> 8);
-                            *zb = (uint8_t)zq;
-                        }
-                    }
-                    yb = yt;
-                }
-            }
-            ybuf[col] = yb;
-            hprev[col] = s.h;
-            prev[col] = s; pwx[col] = lx; pwz[col] = lz;
+            column_step(&w, col, &s, cx + dirx * z, cz + dirz * z, z, hor);
         }
         if (!open) break;
     }
+    float *ybuf = w.ybuf;
     for (int col = 0; col < W; col++) {
         float hor = c->hor + c->roll * (float)(col - 32);
         float az = c->yaw + (float)(col - 32) * (T / 32.0f);
@@ -473,14 +527,14 @@ void carol_frame(uint8_t *rgb)
 
     /* gas lamps and factory smoke, hidden where a building stands in front */
     int bx0 = (int)cx / P, bz0 = (int)cz / P;
-    for (int j = -4; j <= 4; j++)
-        for (int i = -4; i <= 4; i++) {
+    for (int j = -3; j <= 3; j++)
+        for (int i = -3; i <= 3; i++) {
             int bx = bx0 + i, bz = bz0 + j;
             const block *b = get_block(bx, bz);
             for (int k = 0; k < 2; k++) {
                 float wx = (float)(bx * P) + (k ? 12.5f : 5.4f), wz = (float)(bz * P) + (k ? 5.4f : 12.5f);
                 float ddx = wx - cx, ddz = wz - cz, zc = ddx * fx + ddz * fz, xc = ddx * rx + ddz * rz;
-                if (zc < 0.8f || zc > 80.0f) continue;
+                if (zc < 0.8f || zc > 70.0f) continue;
                 float px = 32.0f + xc * SCALE / zc, hor = c->hor + c->roll * (px - 32.0f), py = hor + (cam_h - 4.6f) * SCALE / zc;
                 int ix = (int)px, iy = (int)py;
                 if ((unsigned)ix >= W || (unsigned)iy >= H || c->zbuf[iy * W + ix] < (uint8_t)(zc * 1.8f - 1.0f)) continue;

@@ -20,6 +20,7 @@ void xmas_init(unsigned id);
 void xmas_frame(unsigned id, uint8_t *rgb);
 void carol_init(void);
 void carol_frame(uint8_t *rgb);
-extern uint8_t fx_elapsed_frames;                   /* set by the caller: 33 ms periods since the last frame (1 if on time) */
+extern float fx_dt;                                 /* set by the caller: time since the last frame, in units of FX_FRAME_MS */
+unsigned effect_cadence(unsigned id);               /* panel refreshes each frame stays up */
 uint32_t effect_min_ms(unsigned id);                /* shortest time worth showing it for, or 0 */
 #endif

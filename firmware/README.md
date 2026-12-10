@@ -100,6 +100,19 @@ on PB1, so the short pulses are exact.
 
 One refresh takes about 6.9 ms (about 144 per second).
 
+The 64 bytes of a row are clocked into the panel by hardware. TIM1
+makes exactly 64 clock pulses on PA7 (one-pulse mode with the repetition
+counter), 16 timer ticks each, which is 6 MHz. One tick into each pulse
+its channel 2 asks DMA2 (stream 2) to copy the next byte to the six data
+pins, and the clock rises at tick 10. The slot interrupt only starts the
+burst. Doing this by hand in the interrupt, as the first versions did,
+kept the processor busy 40 % of the time.
+
+At start-up the firmware proves this works before using it: it runs one
+burst slowly, with the panel dark, and checks that PA7 rises exactly 64
+times with the right byte on the data pins each time. If the check
+fails it carries on by hand. `ledmatrix.py diag` says which is in use.
+
 Turning a finished picture into the bit planes handles each pixel
 together with the one 32 rows below it, since the two share a byte in
 every plane, and writes each byte once. That takes a few milliseconds.
@@ -207,7 +220,7 @@ for each and one for all.
 
 The Ghost of Christmas Past pulls Scrooge by the hand over the rooftops
 and through the streets of an industrial-age English city, seen through
-Scrooge's eyes. One circuit takes 40 seconds: a dive into a street
+Scrooge's eyes. One circuit takes 53 seconds: a dive into a street
 canyon past a church spire, a run along it between lit windows and gas
 lamps, a banked turn at the corner, a climb over snowy roofs with the
 moon, a far skyline and a smoking factory chimney, and back round.
@@ -223,7 +236,12 @@ the 64 columns and asking the rule how high the city is at each step,
 the "voxel space" method of early 1990s flight games, with one addition:
 a step up in height is drawn as a wall with windows, not as more roof.
 Steps are short close by and lengthen with distance, where fog hides the
-coarseness. About 50 steps reach 135 units.
+coarseness. About 50 steps reach 120 units.
+
+A building's edge lies somewhere between one step and the next. Within
+60 units it is found properly, by halving the gap a few times, before
+the wall or roof edge is drawn. Without that, edges jump from step to
+step as the eye moves, which reads as shimmer.
 
 On top of the city: gas lamps and factory smoke (hidden behind buildings
 using a per-pixel distance buffer), snow streaming outward from the
@@ -231,17 +249,33 @@ point being flown toward, the ghost with its jet of light, robe, belt,
 holly sprig and trailing motes, and Scrooge's nightshirt sleeve and hand
 reaching up from the corner to the ghost's.
 
-The flight path is a closed smooth curve through 17 waypoints. The view
-turns to follow it, banks into turns and tips with dives and climbs.
+The flight path is a closed smooth curve through 17 waypoints, flown at
+a constant 7.5 units a second however far apart the waypoints are. The
+view turns toward a point 7 units ahead, banks into turns and tips with
+dives and climbs, each eased so nothing snaps.
 `tools/effects_preview.sh` builds this on a computer; the path was
 checked there to stay at least 5 units clear of every building.
 
 It keeps real time if frames run slow, and the slideshow lets it finish
-a circuit (40 s) before moving on, whatever the time per photo is set
-to. The scrolling greeting is likewise given time to finish its message.
+a circuit before moving on, whatever the time per photo is set to. The scrolling greeting is likewise given time to finish its message.
 
-All twelve run at about 30 frames a second. On the board a frame of the
-flight takes 27 to 35 ms and the others 11 to 18 ms.
+### Frame pacing
+
+Every animation frame stays on the panel for a whole number of panel
+refreshes, the same number each time: five, which is 34.7 ms or 28.8
+frames a second. The frame is drawn and prepared out of sight, then put
+up at its appointed refresh, so the interval between frames never
+varies. Animations are told the true time step, so their speed does not
+depend on it.
+
+If a frame is ever too slow for its slot, the pace drops by one refresh
+a frame (24, then 20.6 frames a second) and comes back up after a second
+and a half of light frames. A steady slower pace looks smoother than a
+faster one that stumbles.
+
+On the board the flight's slowest frame takes 30 ms and none miss their
+slot; the other animations take 13 ms or less. `ledmatrix.py diag`
+reports the slowest frame, missed slots and the current pace.
 The particle maths uses the STM32's floating-point unit, so the firmware
 is built with hard-float. All the animations share one 12 KiB block of
 memory, since only one runs at a time.

@@ -14,6 +14,7 @@
 #define RCC_AHB1ENR   REG(0x40023830u)
 #define RCC_AHB2ENR   REG(0x40023834u)
 #define RCC_APB1ENR   REG(0x40023840u)
+#define RCC_APB2ENR   REG(0x40023844u)
 #define FLASH_ACR     REG(0x40023C00u)
 
 /* GPIO */
@@ -44,6 +45,19 @@
 #define TIM_PSC(t)   REG((t) + 0x28u)
 #define TIM_ARR(t)   REG((t) + 0x2Cu)
 #define TIM_CCR4(t)  REG((t) + 0x40u)
+
+/* TIM1 (advanced timer) and DMA2 stream 2, which TIM1's channel 2 can trigger */
+#define TIM1 0x40010000u
+#define TIM_CCMR1(t) REG((t) + 0x18u)
+#define TIM_RCR(t)   REG((t) + 0x30u)
+#define TIM_CCR1(t)  REG((t) + 0x34u)
+#define TIM_CCR2(t)  REG((t) + 0x38u)
+#define TIM_BDTR(t)  REG((t) + 0x44u)
+#define DMA2_LIFCR   REG(0x40026408u)
+#define DMA2_S2CR    REG(0x40026440u)
+#define DMA2_S2NDTR  REG(0x40026444u)
+#define DMA2_S2PAR   REG(0x40026448u)
+#define DMA2_S2M0AR  REG(0x4002644Cu)
 
 /* SPI2 */
 #define SPI2_CR1  REG(0x40003800u)

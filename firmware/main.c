@@ -9,7 +9,7 @@
 #include "usb.h"
 #include "effects.h"
 
-#define FW_VERSION   0x0106u
+#define FW_VERSION   0x0108u
 
 /* ---- flash layout ----
  * 0x000000  settings (one sector)
@@ -39,7 +39,7 @@ static uint16_t clip_start[MAX_SLOTS], clip_count[MAX_SLOTS], clip_ms[MAX_SLOTS]
 static uint32_t clip_frames;                /* size of the clip area, in frames */
 /* clip being played */
 static uint8_t playing;
-static uint32_t play_frame, play_next, play_loops, frame_cost_ms, fx_last;
+static uint32_t play_frame, play_next, play_loops, frame_cost_ms, fx_due, fx_worst_ms, fx_late, fx_cadence, fx_calm;
 /* clip being received from the computer */
 static uint8_t receiving;
 static uint32_t rx_start, rx_count, rx_ms, rx_last;
@@ -233,7 +233,8 @@ static void show_slot(int s, int fade)
         play_next = ticks + clip_ms[s];
     }
     if (s >= 0 && used[s] == EFFECT) {
-        playing = 2; play_next = ticks + FX_FRAME_MS; fx_last = ticks;
+        playing = 2; play_next = ticks; fx_cadence = effect_cadence(clip_start[s]); fx_calm = 0;
+        fx_due = display_refresh_count() + fx_cadence; fx_worst_ms = 0; fx_late = 0;
         uint32_t least = effect_min_ms(clip_start[s]);          /* some animations tell a story: let it finish */
         if (least > (uint32_t)cfg.interval_s * 1000u) next_change = ticks + least;
     }
@@ -245,14 +246,29 @@ static void play_task(void)
     if (!playing || receiving || current < 0 || (int32_t)(ticks - play_next) < 0) return;
     uint32_t t0 = ticks;
     if (playing == 2) {                                                 /* a built-in animation draws its next frame */
-        uint32_t n = (t0 - fx_last + FX_FRAME_MS / 2u) / FX_FRAME_MS;   /* frame periods since the last one, for those that keep real time */
-        fx_elapsed_frames = (uint8_t)(n < 1u ? 1u : n > 4u ? 4u : n);
-        fx_last = t0;
+        /* Each frame goes up at a set refresh of the panel, a fixed number after the one before, so every
+         * frame is shown for exactly the same time. The picture is drawn and prepared first; whatever time
+         * is left over is spent waiting for its turn. */
+        unsigned cadence = fx_cadence;
         effect_frame(clip_start[current], cur);
-        display_show(cur);
+        display_prepare(cur);
         frame_cost_ms = ticks - t0;
-        play_next += FX_FRAME_MS;
-        if ((int32_t)(ticks - play_next) > 0) play_next = ticks;
+        if (frame_cost_ms > fx_worst_ms) fx_worst_ms = frame_cost_ms;
+        uint32_t now = display_refresh_count();
+        unsigned shown = cadence;
+        if ((int32_t)(now + 1u - fx_due) > 0) {                          /* too slow for its turn: show it at the next refresh, and tell the animation how long it really was */
+            shown += now + 1u - fx_due; fx_due = now + 1u; fx_late++;
+            /* a stretch that is too heavy for this pace: give every frame one refresh longer from now on.
+             * A steady slower pace looks smoother than a faster one that stumbles. */
+            if (fx_cadence < 9u) fx_cadence++;
+            fx_calm = 0;
+        } else if (fx_cadence > effect_cadence(clip_start[current])
+                   && (float)frame_cost_ms < (float)(fx_cadence - 1u) * REFRESH_MS - 4.0f) {
+            if (++fx_calm > 45u) { fx_cadence--; fx_calm = 0; }      /* it has been light for a second and a half: speed back up */
+        } else fx_calm = 0;
+        display_present(fx_due);
+        fx_dt = (float)shown * (REFRESH_MS / (float)FX_FRAME_MS);
+        fx_due += cadence;
         return;
     }
     flash_read(frame_addr(clip_start[current] + play_frame), cur, IMG_BYTES);
@@ -402,8 +418,13 @@ static void execute(unsigned cmd, unsigned arg, unsigned len)
     case CMD_DIAG:
         out[0] = flash_status(1); out[1] = flash_status(2); out[2] = flash_status(3);
         out[3] = (uint8_t)((RCC_CR >> 17) & 1u);            /* 1 = running from the crystal */
-        out[4] = (uint8_t)(frame_cost_ms > 255u ? 255u : frame_cost_ms);    /* time to fetch and show the last clip frame */
-        reply(0, out, 5);
+        out[4] = (uint8_t)(frame_cost_ms > 255u ? 255u : frame_cost_ms);    /* time to draw the last clip or animation frame */
+        out[5] = (uint8_t)(fx_worst_ms > 255u ? 255u : fx_worst_ms);        /* the slowest frame since this animation started */
+        put16(out + 6, fx_late > 65535u ? 65535u : fx_late);                /* frames that missed their turn */
+        out[8] = (uint8_t)fx_cadence;                                       /* refreshes each frame is being shown for */
+        out[9] = (uint8_t)display_uses_dma();
+        for (unsigned k = 0; k < 4; k++) out[10 + k] = display_selftest()[k];
+        reply(0, out, 14);
         break;
     case CMD_DFU:                                           /* restart into the STM32's built-in USB loader */
         reply(0, 0, 0);
