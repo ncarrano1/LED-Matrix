@@ -4,7 +4,7 @@
 #define H 64
 
 const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
-                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol" };
+                                             "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol", "santa" };
 
 float fx_dt = 1.0f;
 static uint32_t rng_state = 0x1234567u;
@@ -263,6 +263,7 @@ void effect_init(unsigned id, uint32_t seed)
     else if (id == FX_PARTICLES) part_init();
     else if (id == FX_LIFE) life_init();
     else if (id == FX_CAROL) carol_init();
+    else if (id == FX_SANTA) santa_init();
     else xmas_init(id);
 }
 
@@ -272,6 +273,7 @@ void effect_frame(unsigned id, uint8_t *rgb)
     else if (id == FX_PARTICLES) part_frame(rgb);
     else if (id == FX_LIFE) life_frame(rgb);
     else if (id == FX_CAROL) carol_frame(rgb);
+    else if (id == FX_SANTA) santa_frame(rgb);
     else xmas_frame(id, rgb);
 }
 
@@ -283,6 +285,7 @@ unsigned effect_cadence(unsigned id) { (void)id; return 5u; }
 uint32_t effect_min_ms(unsigned id)
 {
     if (id == FX_CAROL) return 54000u;          /* one full circuit of the flight */
+    if (id == FX_SANTA) return 45500u;          /* the whole ride, from the sack to the moon */
     if (id == FX_GREETING) return 13500u;       /* the whole message once */
     return 0;
 }

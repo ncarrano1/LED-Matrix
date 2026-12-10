@@ -283,7 +283,7 @@ progress { width: 100%; margin-top: 12px; }
   <p class="note" style="margin:0 0 12px">Drawn live by the board, pixel by pixel. Click one to add it to the slideshow.</p>
   <div class="row" style="margin-top:0"><button data-fx="0">Fire</button><button data-fx="1">Particles</button><button data-fx="2">Game of life</button></div>
   <label style="margin-top:18px">Christmas</label>
-  <div class="row" style="margin-top:0"><button data-fx="3">Tree</button><button data-fx="4">Snowy cabin</button><button data-fx="5">Fairy lights</button><button data-fx="6">Peppermint</button><button data-fx="7">Santa's sleigh</button><button data-fx="8">Fireplace</button><button data-fx="9">Merry Christmas</button><button data-fx="10">Snowflakes</button><button data-fx="11">Scrooge's flight</button><button id="allxmas">Add all nine</button></div>
+  <div class="row" style="margin-top:0"><button data-fx="3">Tree</button><button data-fx="4">Snowy cabin</button><button data-fx="5">Fairy lights</button><button data-fx="6">Peppermint</button><button data-fx="7">Santa's sleigh</button><button data-fx="8">Fireplace</button><button data-fx="9">Merry Christmas</button><button data-fx="10">Snowflakes</button><button data-fx="11">Scrooge's flight</button><button data-fx="12">Santa's ride</button><button id="allxmas">Add all ten</button></div>
 </div>
 
 <div class="card">
@@ -441,7 +441,7 @@ for (const btn of document.querySelectorAll('[data-fx]')) btn.onclick = async ()
 };
 $('allxmas').onclick = async () => {
   say(''); $('allxmas').disabled = true;
-  for (let v = 3; v <= 11; v++) { const r = await api('/do/effect', { v }, { method: 'POST' }); if (r.error) { say(r.error); break; } }
+  for (let v = 3; v <= 12; v++) { const r = await api('/do/effect', { v }, { method: 'POST' }); if (r.error) { say(r.error); break; } }
   $('allxmas').disabled = false; refresh(true);
 };
 $('bright').oninput = e => { $('brightv').textContent = e.target.value + ' %'; };

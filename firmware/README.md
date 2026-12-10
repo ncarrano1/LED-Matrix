@@ -16,7 +16,7 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `flash.c` | W25Q128 SPI flash driver |
 | `effects.c` | Built-in animations: fire, particles, Game of Life |
 | `effects_xmas.c` | Eight Christmas animations |
-| `effects_carol.c` | Scrooge's flight: a first-person flight through a Victorian city |
+| `effects_carol.c` | The 3D city, and the two rides through it: Scrooge's flight and Santa's sleigh ride |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -186,7 +186,7 @@ arrive.
 
 ## Built-in animations
 
-Twelve animations are drawn live by the board, pixel by pixel. Three
+Thirteen animations are drawn live by the board, pixel by pixel. Three
 general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
 app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
@@ -211,7 +211,7 @@ Eight more are Christmas scenes, in `effects_xmas.c`:
 | `greeting` | "MERRY CHRISTMAS * HO HO HO" scrolling in snow-capped red and green letters |
 | `snowflakes` | Six-armed snow crystals in three sizes drifting down at different depths, glinting as they fall, over fine distant snow |
 
-`ledmatrix.py animation christmas` adds all eight and the flight; the app has a button
+`ledmatrix.py animation christmas` adds all eight and both flights; the app has a button
 for each and one for all.
 
 ![Christmas animations](../docs/img/christmas.png)
@@ -259,6 +259,41 @@ checked there to stay at least 5 units clear of every building.
 It keeps real time if frames run slow, and the slideshow lets it finish
 a circuit before moving on, whatever the time per photo is set to. The scrolling greeting is likewise given time to finish its message.
 
+### Santa's ride (`santa`, also in `effects_carol.c`)
+
+Seen through Santa's eyes, a 45-second story:
+
+1. He stands behind the sleigh in a street of houses, holding the sack
+   by its neck, with the team waiting beyond and the moon framed between
+   the housetops.
+2. He swings the sack back and heaves it. It tumbles through an arc and
+   lands behind the seat; the sleigh rocks and snow puffs up.
+3. He walks up, steps over the side and sits. The back board passes
+   under the eye and the curved front board comes up into view.
+4. His mittens bring up the reins and flick them once.
+5. The reindeer break into a gallop. The street runs past, with spray
+   from the hooves.
+6. The team rears up first, then the sleigh follows: up between the
+   houses, past a church tower, over the roofs, with the reindeer
+   against the moon.
+7. A weaving cruise over the city, one swoop down toward the roofs, and
+   a last climb at a swelling moon before it fades and begins again.
+
+![Santa's ride](../docs/img/santa.png)
+
+The city is the same one as in Scrooge's flight; `render_world` draws it
+for both. The sleigh, the nine reindeer (four pairs and a red-nosed
+leader), the sack and parcels are a small model in which every part has
+a place (across, up, and forward along the sleigh) and is drawn at the
+size its distance from the eye gives it. The eye moves through that
+model as Santa walks up and sits down, so the same code draws the sleigh
+from behind and from the seat. Once he is seated, the front board hides
+the bottom of the picture, and the city is not drawn there at all.
+
+The moon is placed by each flight: here dead ahead, and growing as the
+sleigh makes for it. The slideshow lets the ride run to its end before
+moving on.
+
 ### Frame pacing
 
 Every animation frame stays on the panel for a whole number of panel
@@ -273,8 +308,9 @@ a frame (24, then 20.6 frames a second) and comes back up after a second
 and a half of light frames. A steady slower pace looks smoother than a
 faster one that stumbles.
 
-On the board the flight's slowest frame takes 30 ms and none miss their
-slot; the other animations take 13 ms or less. `ledmatrix.py diag`
+On the board Scrooge's flight takes up to 30 ms a frame and Santa's ride
+up to 26 ms, and neither misses a slot; the other animations take 13 ms
+or less. `ledmatrix.py diag`
 reports the slowest frame, missed slots and the current pace.
 The particle maths uses the STM32's floating-point unit, so the firmware
 is built with hard-float. All the animations share one 12 KiB block of

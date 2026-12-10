@@ -43,6 +43,10 @@ typedef struct {
     float spark[NSPARK][2]; uint8_t spark_life[NSPARK];
     float u, yaw, roll, hor;    /* place along the path, and where the eye is turned */
     uint32_t t;
+    int16_t moon_az, moon_el, moon_r2;      /* where the moon hangs (sky pixels) and how big it is */
+    float eye_x, eye_z, eye_h;              /* where the eye last was, for the collision check on a computer */
+    /* Santa's ride only */
+    float clock, sx, sz, alt, pitch, heading;
 } cstate;
 typedef char cstate_fits[sizeof(cstate) <= FX_STATE_BYTES ? 1 : -1];
 #define C ((cstate *)fx_state())
@@ -254,17 +258,20 @@ void carol_init(void)
     float a[3], b[3];
     path_at(0.0f, a); path_at(0.05f, b);
     C->u = 0; C->yaw = fatan2(b[0] - a[0], b[1] - a[1]); C->roll = 0; C->hor = 26; C->t = 0;
+    C->moon_az = 40; C->moon_el = 27; C->moon_r2 = 30;
 }
 
 #ifdef FX_HOST
-/* for the preview program: how far the eye is above the city, to check the path never clips a building */
+/* for the preview program: how far the eye was above the city in the last frame, to check a flight never
+ * clips a building */
 float carol_u(void) { return C->u; }
-float carol_clearance(void)
+float flight_clearance(void)
 {
-    float p[3]; sample s;
-    path_at(C->u, p); city(p[0], p[1], &s);
-    return p[2] - s.h;
+    sample s;
+    city(C->eye_x, C->eye_z, &s);
+    return C->eye_h - s.h;
 }
+float flight_clock(void) { return C->clock; }
 #endif
 
 /* ---------------------------------------------------------------- drawing helpers */
@@ -317,7 +324,9 @@ static void sky_column(uint8_t *rgb, int x, int y1, float az, float hor)
     if (smoke && azi % 3 == 0) top = 10;                            /* chimney */
     int ddx = ((azi - 150 + 128) & 255) - 128;
     if (ddx > -7 && ddx < 7) { int dome = 6 + (ddx * ddx < 36 ? (int)(6 - ddx * ddx / 6) : 0); if (ddx == 0) dome += 3; if (dome > top) top = dome; }
-    int mdx = ((azi - 40 + 128) & 255) - 128;                       /* the moon is this many pixels to the side */
+    const cstate *c = C;
+    int mdx = ((azi - c->moon_az + 128) & 255) - 128;               /* the moon is this many pixels to the side */
+    int r2 = c->moon_r2, halo = r2 * 6 + 20;
     for (int y = 0; y < y1; y++) {
         int e = (int)(hor - (float)y);
         int t = e > 40 ? 40 : e < 0 ? 0 : e;
@@ -327,10 +336,14 @@ static void sky_column(uint8_t *rgb, int x, int y1, float az, float hor)
             if (e > 0 && hash2(azi, e + 900) % 19u == 0) { r = 150; g = 100; b = 40; }      /* far windows */
         } else {
             if (e > 7) { uint32_t h = hash2(azi, e); if (h % 61u == 0) { int st = 90 + (int)(h >> 8 & 127u); r += st; g += st; b += st; } }     /* stars */
-            if (mdx > -15 && mdx < 15) {
-                int mdy = e - 27, md = mdx * mdx + mdy * mdy;
-                if (md < 30) { r = 236; g = 230; b = 196; if ((mdx + 2) * (mdx + 2) + (mdy - 1) * (mdy - 1) < 6) { r = 212; g = 206; b = 170; } }
-                else if (md < 200) { int k = (200 - md) / 4; r += k; g += k; b += k * 3 / 4; }
+            if (mdx > -28 && mdx < 28) {
+                int mdy = e - c->moon_el, md = mdx * mdx + mdy * mdy;
+                if (md < r2) {
+                    r = 236; g = 230; b = 196;
+                    /* seas: darker patches, scaled with the moon */
+                    if ((mdx + 2) * (mdx + 2) * 5 + (mdy - 1) * (mdy - 1) * 5 < r2
+                        || (mdx - 3) * (mdx - 3) * 14 + (mdy + 3) * (mdy + 3) * 14 < r2) { r = 212; g = 206; b = 170; }
+                } else if (md < halo) { int k = (halo - md) * 50 / halo; r += k; g += k; b += k * 3 / 4; }
             }
             if (smoke && e < top + 9 && ((azi + e / 2) % 3) == 0) { r += 16; g += 12; b += 12; }      /* smoke leaning in the wind */
         }
@@ -354,7 +367,7 @@ static float fsqrt(float v)
 
 /* Scrooge's arm in the wide sleeve of his nightshirt: a tapering band from (x0, y0), w0 wide, to the wrist
  * at (x1, y1), w1 wide. Drawn in one pass: lit along its upper edge, shaded below, with folds and a cuff. */
-static void sleeve(uint8_t *rgb, float x0, float y0, float x1, float y1, float w0, float w1)
+static void sleeve(uint8_t *rgb, float x0, float y0, float x1, float y1, float w0, float w1, const uint8_t *cloth, const uint8_t *cuff, float cuff_from)
 {
     float dx = x1 - x0, dy = y1 - y0, len2 = dx * dx + dy * dy, inv = 1.0f / len2, invlen = 1.0f / fsqrt(len2);
     int xa = (int)((x0 < x1 ? x0 : x1) - w0 * 0.5f), xb = (int)((x0 > x1 ? x0 : x1) + w0 * 0.5f) + 1;
@@ -371,10 +384,11 @@ static void sleeve(uint8_t *rgb, float x0, float y0, float x1, float y1, float w
             float d = (px * dy - py * dx) * invlen, half = (w0 + (w1 - w0) * f) * 0.5f, ad = d < 0 ? -d : d;
             if (ad > half) continue;
             float e = d / half;                                     /* +1 on the upper edge, -1 on the lower */
-            int r = 150 + (int)(e * 44.0f), g = 141 + (int)(e * 44.0f), b = 130 + (int)(e * 40.0f);
+            int lt = (int)(e * 44.0f);
+            int r = cloth[0] + lt * cloth[0] / 150, g = cloth[1] + lt * cloth[1] / 150, b = cloth[2] + lt * cloth[2] / 150;
             float fold = f * 5.0f - (float)(int)(f * 5.0f);
-            if (fold < 0.13f && f < 0.9f) { r -= 46; g -= 46; b -= 42; }        /* folds across the cloth */
-            if (f > 0.92f) { r = 226; g = 220; b = 206; }                       /* cuff */
+            if (fold < 0.13f && f < cuff_from - 0.02f) { r = r * 2 / 3; g = g * 2 / 3; b = b * 2 / 3; }      /* folds across the cloth */
+            if (f > cuff_from) { r = cuff[0] + lt / 3; g = cuff[1] + lt / 3; b = cuff[2] + lt / 3; }
             int a = (int)((half - ad) * 300.0f);
             blend(rgb, x, y, r, g, b, a > 256 ? 256 : a);
         }
@@ -441,39 +455,20 @@ static void column_step(walk *k, int col, const sample *s, float wx, float wz, f
     k->prev[col] = *s; k->pwx[col] = wx; k->pwz[col] = wz;
 }
 
-/* ---------------------------------------------------------------- one frame */
-void carol_frame(uint8_t *rgb)
+/* ---------------------------------------------------------------- the world from one eye point */
+/* Draws the city, sky, lamps and smoke as seen from (cx, cz) at height cam_h, turned as c->yaw, c->roll and
+ * c->hor say. `low`, if given, is the lowest row worth drawing in each column: whatever is below it will be
+ * covered by something in the foreground, so the work is skipped. */
+static void render_world(cstate *c, uint8_t *rgb, float cx, float cz, float cam_h, uint32_t t, const float *low)
 {
-    cstate *c = C;
-    uint32_t t = c->t++;
-
-    /* Where the eye is. The path is flown at a steady speed: `rate` is how many units of ground one unit
-     * of the path's own measure covers here, and dividing by it evens out the long and short stretches. */
-    float p[3], q[3];
-    path_at(c->u, p); path_at(c->u + 0.02f, q);
-    float rate = fsqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])) * 50.0f;
-    if (rate < 4.0f) rate = 4.0f;
-    float dt = fx_dt > 0.2f && fx_dt < 4.0f ? fx_dt : 1.0f;
-    c->u += SPEED * dt / rate;
-    if (c->u >= (float)NPATH) c->u -= (float)NPATH;
-    path_at(c->u, p); path_at(c->u + LOOK_AHEAD / rate, q);          /* look toward where we are going */
-    float want = fatan2(q[0] - p[0], q[1] - p[1]), dyaw = want - c->yaw;
-    while (dyaw > 3.14159265f) dyaw -= 6.2831853f;
-    while (dyaw < -3.14159265f) dyaw += 6.2831853f;
-    c->yaw += dyaw * 0.16f * dt;
-    c->roll += (dyaw * 1.0f - c->roll) * 0.08f * dt;                 /* bank into the turns, easing in and out */
-    float climb = (q[2] - p[2]) / (fabs_(q[0] - p[0]) + fabs_(q[1] - p[1]) + 0.5f);
-    float hor_want = 27.0f + climb * 26.0f - (p[2] - 6.0f) * 0.30f; /* look down when high, and along the dive or climb */
-    c->hor += (hor_want - c->hor) * 0.10f * dt;
-
-    float cx = p[0], cz = p[1], cam_h = p[2] + fsin((float)t * 0.07f) * 0.18f;
+    c->eye_x = cx; c->eye_z = cz; c->eye_h = cam_h;
     float fx = fsin(c->yaw), fz = fcos(c->yaw), rx = fz, rz = -fx;
     const float T = 32.0f / SCALE;                                  /* half the width of the view at distance 1 */
 
     walk w;
     w.rgb = rgb; w.zbuf = c->zbuf; w.cam_h = cam_h;
     for (int i = 0; i < W; i++) {
-        w.ybuf[i] = (float)H; w.hprev[i] = 0; w.pwx[i] = cx; w.pwz[i] = cz;
+        w.ybuf[i] = low ? low[i] : (float)H; w.hprev[i] = 0; w.pwx[i] = cx; w.pwz[i] = cz;
         w.prev[i].kind = K_STREET; w.prev[i].lx = 3; w.prev[i].lz = 3; w.prev[i].b = 0; w.prev[i].h = 0; w.prev[i].base = 0;
     }
     for (unsigned i = 0; i < W * H; i++) c->zbuf[i] = 255;
@@ -561,6 +556,35 @@ void carol_frame(uint8_t *rgb)
                 }
             }
         }
+}
+
+/* ---------------------------------------------------------------- one frame */
+void carol_frame(uint8_t *rgb)
+{
+    cstate *c = C;
+    uint32_t t = c->t++;
+
+    /* Where the eye is. The path is flown at a steady speed: `rate` is how many units of ground one unit
+     * of the path's own measure covers here, and dividing by it evens out the long and short stretches. */
+    float p[3], q[3];
+    path_at(c->u, p); path_at(c->u + 0.02f, q);
+    float rate = fsqrt((q[0] - p[0]) * (q[0] - p[0]) + (q[1] - p[1]) * (q[1] - p[1]) + (q[2] - p[2]) * (q[2] - p[2])) * 50.0f;
+    if (rate < 4.0f) rate = 4.0f;
+    float dt = fx_dt > 0.2f && fx_dt < 4.0f ? fx_dt : 1.0f;
+    c->u += SPEED * dt / rate;
+    if (c->u >= (float)NPATH) c->u -= (float)NPATH;
+    path_at(c->u, p); path_at(c->u + LOOK_AHEAD / rate, q);          /* look toward where we are going */
+    float want = fatan2(q[0] - p[0], q[1] - p[1]), dyaw = want - c->yaw;
+    while (dyaw > 3.14159265f) dyaw -= 6.2831853f;
+    while (dyaw < -3.14159265f) dyaw += 6.2831853f;
+    c->yaw += dyaw * 0.16f * dt;
+    c->roll += (dyaw * 1.0f - c->roll) * 0.08f * dt;                 /* bank into the turns, easing in and out */
+    float climb = (q[2] - p[2]) / (fabs_(q[0] - p[0]) + fabs_(q[1] - p[1]) + 0.5f);
+    float hor_want = 27.0f + climb * 26.0f - (p[2] - 6.0f) * 0.30f; /* look down when high, and along the dive or climb */
+    c->hor += (hor_want - c->hor) * 0.10f * dt;
+
+    float cx = p[0], cz = p[1], cam_h = p[2] + fsin((float)t * 0.07f) * 0.18f;
+    render_world(c, rgb, cx, cz, cam_h, t, 0);
 
     /* snow rushing past: flakes spread outward from the point being flown toward */
     for (unsigned i = 0; i < NSNOW; i++) {
@@ -600,7 +624,8 @@ void carol_frame(uint8_t *rgb)
     /* Scrooge's arm stretches up from the corner of the picture: the wide sleeve of his nightshirt,
      * folds across it, a cuff, and his hand closed round the ghost's */
     float ax = 64.0f + c->roll * 20.0f, ay = 69.0f, wx_ = hx + 5.0f, wy_ = hy + 4.5f;
-    sleeve(rgb, ax, ay, wx_, wy_, 15.0f, 5.0f);
+    static const uint8_t nightshirt[3] = { 150, 141, 130 }, nightshirt_cuff[3] = { 226, 220, 206 };
+    sleeve(rgb, ax, ay, wx_, wy_, 15.0f, 5.0f, nightshirt, nightshirt_cuff, 0.92f);
     thick_line(rgb, wx_ - 1.2f, wy_ - 1.2f, hx + 0.6f, hy + 0.6f, 3.6f, 3.0f, 216, 160, 128, 90);     /* the back of his hand */
     thick_line(rgb, hx - 1.4f, hy + 1.2f, hx + 1.4f, hy - 1.4f, 1.6f, 1.6f, 236, 184, 150, 85);       /* fingers, closed over the ghost's */
     soft_disc(rgb, hx - 0.8f, hy - 0.8f, 1.3f, 255, 255, 250, 300, 0);                                /* its small bright hand shows between them */
@@ -613,4 +638,341 @@ void carol_frame(uint8_t *rgb)
         c->spark[i][0] += (c->spark[i][0] - 32.0f) * 0.03f + 0.25f; c->spark[i][1] += 0.30f;
         glow(rgb, (int)c->spark[i][0], (int)c->spark[i][1], 255, 240, 190, c->spark_life[i] * 6);
     }
+}
+
+/* ================================================================ Santa's sleigh ride */
+/* Seen through Santa's eyes: he heaves the sack into the sleigh, climbs in, takes up the reins, and the
+ * reindeer run down the street and lift the sleigh up over the roofs toward the moon.
+ *
+ * The city behind is the same one as in the carol. The sleigh and the team are drawn in front of it from a
+ * simple model: every part has a place (x to the right, y up from the ground under the runners, u forward
+ * along the sleigh from its back board) and is drawn at the size its distance from the eye gives it. The eye
+ * moves through that model too, so walking up to the sleigh and sitting down in it need no special cases. */
+#define VC 30.0f                /* the row of the picture straight ahead of the eye */
+#define RIDE_SECONDS 45.0f
+#define SEAT_U 1.2f             /* where Santa's eyes are along the sleigh once he is sitting */
+#define DASH_U 2.2f             /* the curved front board */
+
+typedef struct { float ue, eh, ox, oy, liftk; int dim; } sview;      /* eye along the sleigh and above the ground; shake; how far the team has reared up */
+
+static float smooth(float x) { return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3.0f - 2.0f * x); }
+static float bump(float x) { return x <= -1 || x >= 1 ? 0 : (1 - x * x) * (1 - x * x); }
+static inline int dimmed(int v, int dim) { return v * dim >> 8; }
+
+/* where the point (x, y, u) of the sleigh or team falls on the picture, and how many pixels a unit is there */
+static int sproj(const sview *v, float x, float y, float u, float *px, float *py, float *s)
+{
+    float z = u - v->ue;
+    if (z < 0.22f) return 0;
+    if (u > 3.0f) y += v->liftk * (u - 3.0f);           /* the team pitches up ahead of the sleigh at take-off */
+    *s = SCALE / z;
+    *px = 32.0f + v->ox + x * *s;
+    *py = VC + v->oy + (v->eh - y) * *s;
+    return 1;
+}
+
+static void thin_line(uint8_t *rgb, float x0, float y0, float x1, float y1, int r, int g, int b, int k)
+{
+    int n = (int)fmax_(fabs_(x1 - x0), fabs_(y1 - y0)) + 1;
+    float dx = (x1 - x0) / (float)n, dy = (y1 - y0) / (float)n;
+    for (int i = 0; i <= n; i++, x0 += dx, y0 += dy) blend(rgb, (int)x0, (int)y0, r, g, b, k);
+}
+
+/* a line in the model, thick or thin as its distance makes it */
+static void limb(uint8_t *rgb, const sview *v, float xa, float ya, float ua, float xb, float yb, float ub, float width, int r, int g, int b)
+{
+    float ax, ay, as, bx, by, bs;
+    if (!sproj(v, xa, ya, ua, &ax, &ay, &as) || !sproj(v, xb, yb, ub, &bx, &by, &bs)) return;
+    float w0 = width * as, w1 = width * bs;
+    r = dimmed(r, v->dim); g = dimmed(g, v->dim); b = dimmed(b, v->dim);
+    if (w0 < 1.5f && w1 < 1.5f) thin_line(rgb, ax, ay, bx, by, r, g, b, w0 < 0.7f ? 150 : 256);
+    else thick_line(rgb, ax, ay, bx, by, w0, w1, r, g, b, 90);
+}
+
+static void blob(uint8_t *rgb, const sview *v, float x, float y, float u, float radius, int r, int g, int b)
+{
+    float px, py, s;
+    if (!sproj(v, x, y, u, &px, &py, &s)) return;
+    float rad = radius * s;
+    if (rad < 0.75f) { blend(rgb, (int)px, (int)py, dimmed(r, v->dim), dimmed(g, v->dim), dimmed(b, v->dim), 256); return; }
+    soft_disc(rgb, px, py, rad + 0.3f, dimmed(r, v->dim), dimmed(g, v->dim), dimmed(b, v->dim), 700, 0);
+}
+
+/* One reindeer seen from behind: rump and tail, legs going, and beyond them the neck, head and antlers.
+ * `ph` is where it is in its stride and `run` how hard it is going (0 standing still, 1 at full gallop). */
+static void reindeer(uint8_t *rgb, const sview *v, float x, float u, float ph, float run, int lead)
+{
+    float bob = run * 0.07f * fsin(ph), nod = run * 0.05f * fsin(ph + 1.2f);
+    float px, py, s;
+    if (!sproj(v, x, 1.1f, u, &px, &py, &s)) return;
+    /* legs: the far pair first, then the near pair, each foot lifting in turn */
+    for (int k = 0; k < 2; k++) {
+        float side = k ? 0.14f : -0.14f, up = run * 0.34f * fmax_(0.0f, fsin(ph + 3.14159f + (float)k * 1.3f));
+        limb(rgb, v, x + side, 0.85f + bob, u + 0.8f, x + side * (1.0f - up), up, u + 0.8f + up * 0.5f, 0.10f, 70, 46, 28);
+    }
+    for (int k = 0; k < 2; k++) {
+        float side = k ? 0.18f : -0.18f, up = run * 0.34f * fmax_(0.0f, fsin(ph + (float)k * 1.3f));
+        limb(rgb, v, x + side, 0.85f + bob, u, x + side * (1.0f + up * 0.4f), up, u - up * 0.4f, 0.12f, 92, 60, 34);
+    }
+    /* neck and head, further forward and so a little smaller */
+    limb(rgb, v, x, 1.2f + bob, u + 0.55f, x, 1.66f + bob + nod, u + 0.95f, 0.2f, 104, 70, 40);
+    for (int k = -1; k <= 1; k += 2) {                  /* antlers, with a tine each way */
+        float e = (float)k;
+        limb(rgb, v, x + 0.07f * e, 1.78f + bob + nod, u + 0.95f, x + 0.36f * e, 2.24f + bob + nod, u + 0.95f, 0.05f, 226, 208, 166);
+        limb(rgb, v, x + 0.22f * e, 2.02f + bob + nod, u + 0.95f, x + 0.20f * e, 2.40f + bob + nod, u + 0.95f, 0.04f, 226, 208, 166);
+        limb(rgb, v, x + 0.30f * e, 2.16f + bob + nod, u + 0.95f, x + 0.50f * e, 2.10f + bob + nod, u + 0.95f, 0.04f, 226, 208, 166);
+        limb(rgb, v, x + 0.10f * e, 1.74f + bob + nod, u + 0.95f, x + 0.22f * e, 1.80f + bob + nod, u + 0.95f, 0.05f, 110, 74, 42);     /* ears */
+    }
+    blob(rgb, v, x, 1.70f + bob + nod, u + 0.95f, 0.15f, 120, 82, 48);
+    if (lead) {                                         /* the leader's nose lights the way */
+        float hx, hy, hs;
+        if (sproj(v, x, 1.66f + bob + nod, u + 1.1f, &hx, &hy, &hs)) {
+            soft_disc(rgb, hx, hy, hs * 0.9f + 2.5f, 255, 40, 24, 170, 1);
+            soft_disc(rgb, hx, hy, hs * 0.2f + 1.0f, 255, 90, 60, 250, 1);
+        }
+    }
+    /* rump, darker underneath, with a pale tail and the red harness strap across the back */
+    blob(rgb, v, x, 1.1f + bob, u, 0.34f, 126, 86, 48);
+    blob(rgb, v, x, 0.98f + bob, u, 0.25f, 100, 66, 38);
+    blob(rgb, v, x, 1.18f + bob, u, 0.15f, 238, 226, 204);
+    limb(rgb, v, x - 0.30f, 1.36f + bob, u + 0.05f, x + 0.30f, 1.36f + bob, u + 0.05f, 0.07f, 214, 30, 30);
+    if (s > 7.0f) { blob(rgb, v, x - 0.30f, 1.36f + bob, u + 0.05f, 0.05f, 250, 210, 90); blob(rgb, v, x + 0.30f, 1.36f + bob, u + 0.05f, 0.05f, 250, 210, 90); }
+}
+
+/* An upright board across the sleigh at u, arched higher in the middle: the back board and the front one.
+ * Red, shaded toward its edges and foot, with a gold rim along the top. */
+static void board(uint8_t *rgb, const sview *v, float u, float halfw, float ybot, float ytop_mid, float ytop_edge, float lift)
+{
+    float px, py, s;
+    if (!sproj(v, 0, lift, u, &px, &py, &s)) return;
+    int xa = (int)(px - halfw * s), xb = (int)(px + halfw * s) + 1;
+    float rim = fmax_(1.0f, s * 0.07f);
+    for (int x = xa < 0 ? 0 : xa; x < (xb > W ? W : xb); x++) {
+        float xw = ((float)x + 0.5f - px) / (halfw * s);
+        if (xw < -1.0f || xw > 1.0f) continue;
+        float top = py - (ytop_edge + (ytop_mid - ytop_edge) * (1.0f - xw * xw)) * s, bot = py - ybot * s;
+        int shade = 256 - (int)(xw * xw * 96.0f);
+        for (int y = top < 0 ? 0 : (int)top; y < (int)bot && y < H; y++) {
+            float d = (float)y - top;
+            float fy = d / (bot - top + 1.0f);
+            if (d < rim || (s > 9.0f && fy > 0.26f && fy < 0.26f + rim * 0.5f / (bot - top + 1.0f) && xw > -0.8f && xw < 0.8f))
+                put(rgb, x, y, dimmed(232, v->dim), dimmed(186, v->dim), dimmed(70, v->dim));
+            else {
+                int k = shade - (int)(fy * 80.0f);
+                if (fy > 0.38f && fy < 0.86f && xw > -0.74f && xw < 0.74f) k -= 34;      /* a sunk panel */
+                put(rgb, x, y, dimmed(160 * k >> 8, v->dim), dimmed(18 * k >> 8, v->dim), dimmed(24 * k >> 8, v->dim));
+            }
+        }
+    }
+}
+
+/* the sack: a great round bag, lighter where the light catches it, patched, and tied at the neck */
+static void sack(uint8_t *rgb, const sview *v, float x, float y, float u, float turn)
+{
+    float px, py, s;
+    if (!sproj(v, x, y, u, &px, &py, &s)) return;
+    float R = 0.44f * s, kx = fsin(turn), ky = -fcos(turn);          /* the neck points this way */
+    soft_disc(rgb, px, py, R + 0.4f, dimmed(120, v->dim), dimmed(80, v->dim), dimmed(44, v->dim), 900, 0);
+    soft_disc(rgb, px - R * 0.28f, py - R * 0.30f, R * 0.62f, dimmed(160, v->dim), dimmed(112, v->dim), dimmed(64, v->dim), 200, 0);
+    soft_disc(rgb, px + R * 0.36f, py + R * 0.30f, R * 0.30f, dimmed(86, v->dim), dimmed(110, v->dim), dimmed(70, v->dim), 330, 0);       /* a green patch */
+    soft_disc(rgb, px + kx * R * 1.02f, py + ky * R * 1.02f, R * 0.30f + 0.5f, dimmed(136, v->dim), dimmed(94, v->dim), dimmed(52, v->dim), 700, 0);
+    thick_line(rgb, px + kx * R * 0.82f - ky * R * 0.24f, py + ky * R * 0.82f + kx * R * 0.24f,
+               px + kx * R * 0.82f + ky * R * 0.24f, py + ky * R * 0.82f - kx * R * 0.24f, fmax_(1.0f, R * 0.14f), fmax_(1.0f, R * 0.14f),
+               dimmed(240, v->dim), dimmed(200, v->dim), dimmed(80, v->dim), 90);                                                         /* the cord */
+}
+
+static void parcel(uint8_t *rgb, const sview *v, float x, float y, float u, float half, int r, int g, int b)
+{
+    float px, py, s;
+    if (!sproj(v, x, y, u, &px, &py, &s)) return;
+    int h = (int)(half * s + 0.5f);
+    for (int yy = -h; yy <= h; yy++)
+        for (int xx = -h; xx <= h; xx++) {
+            int ribbon = xx == 0 || yy == 0;
+            put(rgb, (int)px + xx, (int)py + yy, dimmed(ribbon ? 250 : r, v->dim), dimmed(ribbon ? 220 : g, v->dim), dimmed(ribbon ? 110 : b, v->dim));
+        }
+}
+
+static void mitten(uint8_t *rgb, float x, float y, int left)
+{
+    soft_disc(rgb, x, y, 3.5f, 30, 96, 52, 800, 0);                     /* green, to show against the red */
+    soft_disc(rgb, x + (left ? 2.6f : -2.6f), y - 1.6f, 1.7f, 30, 96, 52, 800, 0);        /* thumb */
+    soft_disc(rgb, x - 0.8f, y - 1.0f, 1.6f, 60, 140, 84, 220, 0);
+}
+
+void santa_init(void)
+{
+    cstate *c = C;
+    for (unsigned i = 0; i < 16; i++) c->cache[i].h = 0;
+    for (unsigned i = 0; i < NSNOW; i++) { c->snow[i][0] = (frnd() - 0.5f) * 70.0f; c->snow[i][1] = (frnd() - 0.5f) * 70.0f; }
+    for (unsigned i = 0; i < NSPARK; i++) c->spark_life[i] = 0;
+    c->t = 0; c->clock = 0;
+    c->sx = (float)ORG + 3.0f; c->sz = (float)ORG + 12.0f;              /* in the middle of a street of houses */
+    c->alt = 0; c->pitch = 0; c->heading = 0; c->yaw = 0; c->roll = 0; c->hor = VC;
+    c->moon_az = 0; c->moon_el = 22; c->moon_r2 = 34;                   /* dead ahead, framed by the housetops at the end of the street */
+}
+
+void santa_frame(uint8_t *rgb)
+{
+    cstate *c = C;
+    uint32_t t = c->t++;
+    float dt = fx_dt > 0.2f && fx_dt < 4.0f ? fx_dt : 1.0f, ds = dt * ((float)FX_FRAME_MS / 1000.0f);
+    c->clock += ds;
+    if (c->clock >= RIDE_SECONDS) { santa_init(); c->clock = ds; }
+    float T = c->clock;
+
+    /* ---- the story, as a handful of quantities that each ease from 0 to 1 at its moment */
+    float throw_ = (T - 2.8f) / 1.1f;                   /* the sack in the air */
+    float boarded = smooth((T - 4.7f) / 2.7f);          /* walking up and sitting down */
+    float going = smooth((T - 8.9f) / 4.2f);            /* the team getting up to speed */
+    float risen = smooth((T - 12.6f) / 9.5f);           /* leaving the ground and climbing */
+    float away = smooth((T - 41.0f) / 3.5f);            /* the last climb toward the moon */
+    float weave = smooth((T - 20.0f) / 3.0f) * (1.0f - smooth((T - 39.0f) / 2.0f));
+
+    float speed = 15.0f * going - 2.0f * smooth((T - 20.0f) / 4.0f) + 4.0f * away;
+    float alt = 42.0f * risen - 9.0f * bump((T - 30.5f) / 3.2f) + 30.0f * away;
+    float climb = (alt - c->alt) / ds;
+    c->alt = alt;
+    float pitch_want = speed > 1.0f ? (climb / speed) * SCALE * 0.9f : 0.0f;       /* in rows of the picture */
+    if (pitch_want > 26.0f) pitch_want = 26.0f;
+    c->pitch += (pitch_want - c->pitch) * 0.06f * dt;
+    float heading = 0.42f * weave * fsin((T - 20.0f) * (6.2831853f / 13.0f));
+    float turn = (heading - c->heading) / ds;
+    c->heading = heading;
+    c->roll += (-turn * 0.5f - c->roll) * 0.1f * dt;    /* lean into the turns */
+    c->sx += speed * fsin(heading) * ds; c->sz += speed * fcos(heading) * ds;
+
+    /* ---- where Santa's eyes are in the sleigh, and so in the world */
+    float gallop = (float)t * 0.55f;
+    float on_ground = 1.0f - smooth(alt / 1.5f);
+    sview v;
+    v.ue = -2.2f + (SEAT_U + 2.2f) * boarded;
+    v.eh = 1.75f + 0.62f * fsin(boarded * 3.14159f) - 0.15f * boarded;              /* up over the side, then down onto the seat */
+    v.ox = (1.0f - boarded) * fsin(T * 1.3f) * 0.6f + fsin(boarded * 6.2832f) * 1.5f * (boarded < 1.0f);
+    v.oy = going * on_ground * fsin(gallop * 2.0f) * 0.7f - 3.0f * risen * (1.0f - away);
+    v.liftk = (pitch_want - c->pitch) / SCALE;
+    v.dim = 256 - (int)(70.0f * risen);                 /* lamplight on the ground, moonlight in the air */
+    float thump = T > 3.9f && T < 6.0f ? -0.07f * fcos((T - 3.9f) * 18.0f) / (1.0f + (T - 3.9f) * (T - 3.9f) * 40.0f) : 0.0f;     /* the sleigh rocks as the sack lands */
+
+    c->moon_r2 = (int16_t)(34.0f + 34.0f * risen + 70.0f * away);       /* the moon swells as the sleigh makes for it */
+    float fxw = fsin(heading), fzw = fcos(heading);
+    c->yaw = heading;
+    c->hor = VC + c->pitch + v.oy;
+    float low[W];
+    for (int x = 0; x < W; x++) low[x] = (float)H;
+    {   /* once the front board is close it hides the bottom of the picture: no need to draw the city there */
+        float px, py, s;
+        if (sproj(&v, 0, 0, DASH_U, &px, &py, &s) && s > 20.0f)
+            for (int x = 0; x < W; x++) {
+                float xw = ((float)x + 0.5f - px) / (0.72f * s);
+                if (xw > -1.0f && xw < 1.0f) { float top = py - (0.92f + 0.22f * (1.0f - xw * xw)) * s + 1.0f; if (top < low[x]) low[x] = top < 1.0f ? 1.0f : top; }
+            }
+    }
+    render_world(c, rgb, c->sx + (v.ue - SEAT_U) * fxw, c->sz + (v.ue - SEAT_U) * fzw,
+                 alt + v.eh + going * on_ground * fsin(gallop * 2.0f) * 0.03f, t, low);
+
+    /* ---- snow: drifting down while standing, streaming past once under way */
+    float rush = speed * (1.0f / 15.0f);
+    if (rush > 1.0f) rush = 1.0f;
+    for (unsigned i = 0; i < NSNOW; i++) {
+        float *f = c->snow[i], ox = f[0], oy = f[1];
+        f[0] = f[0] * (1.0f + 0.07f * rush * dt) + fsin((float)i + T * 0.7f) * 0.08f - c->roll * 18.0f;
+        f[1] = f[1] * (1.0f + 0.07f * rush * dt) + 0.24f * (1.0f - rush) * dt;
+        float d2 = f[0] * f[0] + f[1] * f[1];
+        if (d2 > 48.0f * 48.0f || f[1] > 36.0f || (rush > 0.3f && d2 < 0.5f)) {
+            if (rush > 0.3f) { float a = frnd() * 6.2831853f, r0 = 2.0f + frnd() * 9.0f; f[0] = fsin(a) * r0; f[1] = fcos(a) * r0; }
+            else { f[0] = (frnd() - 0.5f) * 70.0f; f[1] = -34.0f; }
+            continue;
+        }
+        int k = rush > 0.3f ? 40 + (int)(d2 * 0.14f) : 150;
+        if (k > 230) k = 230;
+        glow(rgb, 32 + (int)f[0], (int)VC + (int)f[1], 255, 255, 255, k);
+        if (rush > 0.5f && d2 > 300.0f) glow(rgb, 32 + (int)ox, (int)VC + (int)oy, 255, 255, 255, k / 3);
+    }
+
+    /* ---- the team, furthest first: Rudolph alone in front, then four pairs */
+    float run = going > 0.02f ? 0.35f + 0.65f * going : 0.0f;
+    reindeer(rgb, &v, 0.0f, 13.9f, gallop + 0.9f, run, 1);
+    for (int pair = 3; pair >= 0; pair--) {
+        float u = 4.7f + 2.3f * (float)pair;
+        limb(rgb, &v, 0.0f, 0.95f, u - 1.2f, 0.0f, 0.95f, u + 1.3f, 0.05f, 60, 40, 26);          /* the pole between them */
+        reindeer(rgb, &v, -0.47f, u, gallop + (float)pair * 1.7f, run, 0);
+        reindeer(rgb, &v, 0.47f, u, gallop + (float)pair * 1.7f + 2.1f, run, 0);
+    }
+    limb(rgb, &v, 0.0f, 0.95f, DASH_U + 0.3f, 0.0f, 0.95f, 3.6f, 0.05f, 60, 40, 26);
+
+    /* ---- the sleigh, far end first: runners, front board, sides, seat, load, back board */
+    for (int k = -1; k <= 1; k += 2) {
+        float e = 0.62f * (float)k;
+        limb(rgb, &v, e, 0.05f + thump, -0.35f, e, 0.05f + thump, 2.7f, 0.06f, 200, 160, 60);
+        limb(rgb, &v, e, 0.05f + thump, 2.7f, e, 0.8f + thump, 3.15f, 0.06f, 200, 160, 60);          /* curling up at the front */
+        limb(rgb, &v, e, 0.05f + thump, 0.2f, e, 0.45f + thump, 0.2f, 0.06f, 150, 118, 44);
+        limb(rgb, &v, e, 0.05f + thump, 1.9f, e, 0.45f + thump, 1.9f, 0.06f, 150, 118, 44);
+    }
+    board(rgb, &v, DASH_U, 0.72f, 0.42f, 1.14f, 0.92f, thump);
+    for (int k = -1; k <= 1; k += 2)
+        limb(rgb, &v, 0.72f * (float)k, 0.92f + thump, DASH_U, 0.72f * (float)k, 1.18f + thump, 0.0f, 0.09f, 150, 18, 24);
+    board(rgb, &v, 0.95f, 0.64f, 0.45f, 0.80f, 0.80f, thump);            /* the seat */
+
+    /* the sack: held, swung back, thrown in an arc, and then lying behind the seat */
+    float sack_x = 0, sack_y, sack_u, sack_turn = 0;
+    int thrown = throw_ >= 1.0f;
+    if (throw_ < 0) {
+        float back = smooth((T - 2.2f) / 0.6f);
+        sack_u = v.ue + 1.05f - 0.25f * back; sack_y = v.eh - 1.0f + 0.03f * fsin(T * 2.0f) - 0.4f * back;
+        sack_turn = 0.15f * fsin(T * 2.0f);
+    } else if (!thrown) {
+        float u0 = v.ue + 0.8f, y0 = v.eh - 1.4f;
+        sack_u = u0 + (0.5f - u0) * throw_; sack_y = y0 + (1.14f - y0) * throw_ + 1.65f * 4.0f * throw_ * (1.0f - throw_);
+        sack_turn = throw_ * 5.0f;
+    } else { sack_u = 0.5f; sack_y = 1.14f + thump; sack_turn = 0.5f; }
+    if (thrown || sack_u > 0.0f) sack(rgb, &v, sack_x, sack_y, sack_u, sack_turn);
+    if (thrown) { parcel(rgb, &v, -0.52f, 1.22f + thump, 0.30f, 0.15f, 40, 150, 70); parcel(rgb, &v, 0.54f, 1.16f + thump, 0.36f, 0.12f, 60, 90, 210); }
+    board(rgb, &v, 0.0f, 0.72f, 0.42f, 1.34f, 1.18f, thump);
+    if (!thrown && sack_u <= 0.0f) sack(rgb, &v, sack_x, sack_y, sack_u, sack_turn);
+
+    /* a puff of snow where the sack lands; later, spray from the hooves */
+    if (T >= 3.9f && T - ds < 3.9f)
+        for (unsigned i = 0; i < NSPARK; i++) { float px, py, s; if (sproj(&v, (frnd() - 0.5f) * 1.2f, 1.2f, 0.4f, &px, &py, &s)) { c->spark[i][0] = px; c->spark[i][1] = py; c->spark_life[i] = (uint8_t)(10 + (fx_rnd() & 15u)); } }
+    if (going > 0.15f && on_ground > 0.3f && (t & 1u) == 0) {
+        float px, py, s;
+        unsigned i = (t / 2u) % NSPARK;
+        if (sproj(&v, (frnd() < 0.5f ? -0.6f : 0.6f), 0.05f, 4.4f, &px, &py, &s)) { c->spark[i][0] = px; c->spark[i][1] = py; c->spark_life[i] = 9; }
+    }
+    for (unsigned i = 0; i < NSPARK; i++) {
+        if (!c->spark_life[i]) continue;
+        c->spark_life[i]--;
+        c->spark[i][0] += (c->spark[i][0] - 32.0f) * 0.06f; c->spark[i][1] += T < 8.0f ? -0.25f : 0.5f;
+        glow(rgb, (int)c->spark[i][0], (int)c->spark[i][1], 255, 255, 255, c->spark_life[i] * 14);
+    }
+
+    /* ---- Santa's arms: red sleeves, white fur cuffs, green mittens */
+    static const uint8_t coat[3] = { 196, 26, 30 }, fur[3] = { 244, 244, 248 };
+    if (T < 4.3f) {                                     /* holding the sack by its neck, then flinging it */
+        float px, py, s, hy = 70.0f, spread = 4.5f;
+        if (throw_ < 0.2f && sproj(&v, sack_x, sack_y, sack_u, &px, &py, &s)) hy = py - 0.44f * s * (throw_ < 0 ? 1.0f : 0.4f);
+        float follow = smooth((throw_ - 0.2f) / 0.55f);
+        if (throw_ >= 0.2f) { hy = 30.0f + 44.0f * follow; spread = 9.0f + 6.0f * follow; }
+        if (hy < 68.0f) {
+            sleeve(rgb, 3.0f, 70.0f, 32.0f - spread - 1.5f, hy + 2.5f, 15.0f, 7.0f, coat, fur, 0.82f);
+            sleeve(rgb, 61.0f, 70.0f, 32.0f + spread + 1.5f, hy + 2.5f, 15.0f, 7.0f, coat, fur, 0.82f);
+            mitten(rgb, 32.0f - spread, hy, 1); mitten(rgb, 32.0f + spread, hy, 0);
+        }
+    } else if (T > 7.1f) {                              /* the reins: up into view, one sharp flick, then steady */
+        float up = smooth((T - 7.2f) / 0.9f), flick = T > 8.4f && T < 8.9f ? fsin((T - 8.4f) * 6.2832f) : 0.0f;
+        float hy = 58.0f + 14.0f * (1.0f - up) - 5.0f * flick + going * fsin(gallop * 2.0f + 0.5f) * 0.9f + v.oy;
+        for (int k = -1; k <= 1; k += 2) {
+            float hx = 32.0f + 11.0f * (float)k, ex, ey, es;
+            if (sproj(&v, 0.47f * (float)k, 1.5f, 5.5f, &ex, &ey, &es)) {        /* each rein runs out to the nearest pair, sagging a little */
+                float mx = (hx + ex) * 0.5f, my = (hy + ey) * 0.5f + 2.5f - 3.0f * flick;
+                thin_line(rgb, hx, hy - 2.0f, mx, my, 64, 40, 24, 256); thin_line(rgb, mx, my, ex, ey, 64, 40, 24, 256);
+            }
+            sleeve(rgb, 32.0f + 30.0f * (float)k, 72.0f, hx + 1.5f * (float)k, hy + 3.0f, 15.0f, 7.0f, coat, fur, 0.80f);
+            mitten(rgb, hx, hy, k < 0);
+        }
+    }
+
+    /* ---- fade in at the start and out at the end */
+    float light = smooth(T / 0.9f) * (1.0f - smooth((T - 43.4f) / 1.3f));
+    if (light < 0.999f) { int k = (int)(light * 256.0f); for (unsigned i = 0; i < W * H * 3; i++) rgb[i] = (uint8_t)(rgb[i] * k >> 8); }
 }
