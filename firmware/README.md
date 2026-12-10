@@ -330,17 +330,38 @@ drawn there is, so that nearer things cover farther ones:
    close by and single lines far off.
 4. Upright things: 23 boxes turned any way (presents, the tunnel's sides,
    a sofa, an armchair), the trunk and its stand, and ten baubles.
-5. The cat, drawn from ellipses and triangles at whatever size her
-   distance gives, with her leg and tail as jointed limbs in the room.
+5. The cat (below), with her leg and tail as jointed limbs in the room.
 6. The front of the locomotive and puffs from its chimney.
+
+**The cat.** A long-haired black cat with a white bib, muzzle, blaze and
+feet. She is built from about twenty rounded masses of fur, each shaded
+as a ball would be: lit from the upper left by the fire (and flickering
+with it), edged on the right by the lights of the tree, and streaked
+with darker and paler strands that widen as she comes near. Black fur
+takes only a sheen; white fur takes the light fully. The masses are
+drawn nearest first, each marking the pixels it fills, so nothing is
+shaded twice.
+
+Her eyes are almond-shaped and tilted, with an iris paler toward the
+pupil, a shadow under the upper lid and a point of light. The pupils are
+slits when she is calm and open wide as the train comes. She follows it
+with her eyes and then her head, blinks slowly, flicks an ear, and
+shuffles her haunches just before she pats the track. The reaching leg
+is black to the wrist and white below, and the pads show when the paw is
+over you.
+
+![The cat](../docs/img/train_cat.png)
+
+`train_cat_card` (preview builds only) draws her alone at a chosen size
+and attitude, which is how the picture above was made.
 
 The eye follows a closed smooth curve through 15 points at a steady
 28 cm a second, looks up a little under the tree and a good deal at the
 cat, and glances her way on the approach. The route was checked on a
 computer to pass no nearer than 8 cm to any present.
 
-On the board a frame takes 20 to 28 ms, 29 at worst, and none miss
-their slot.
+On the board a frame takes 20 to 29 ms, 31 at worst (the cat close up),
+and none miss their slot.
 
 ### Frame pacing
 

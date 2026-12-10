@@ -423,44 +423,138 @@ static void wlimb(uint8_t *rgb, const eye *e, float xa, float ya, float za, floa
 }
 
 /* ---------------------------------------------------------------- the cat */
-/* A black cat with a white bib, muzzle and feet, sitting and looking straight at us. (bx, by) is the spot on
- * the picture where she sits and s the size of a unit there; the pupils follow `lookx`, `looky`. */
-static void cat(uint8_t *rgb, const uint8_t *zb, float bx, float by, float s, int zq, float lookx, float looky, float blink, int warm)
+/* The cat: a long-haired black cat with a white bib, muzzle, blaze and feet, sitting and watching the train.
+ *
+ * She is built from rounded masses of fur, each shaded as a ball would be: lit from the upper left by the
+ * fire, edged on the right by the lights of the tree, and streaked with darker and paler strands. They are
+ * drawn nearest first, each marking the pixels it fills so that the masses behind do not paint over it. */
+typedef struct {
+    uint8_t *rgb, *zb;
+    float bx, by, s;            /* where she sits on the picture, and the size of a unit there */
+    int zq, warm;               /* her distance, and how bright the fire is at this moment */
+} catctx;
+
+static void fur(const catctx *k, float u, float v, float ru, float rv, int layer, int white, float softness)
 {
+    float cx = k->bx + u * k->s, cy = k->by - v * k->s, rx = ru * k->s, ry = rv * k->s;
+    if (rx < 0.5f) rx = 0.5f;
+    if (ry < 0.5f) ry = 0.5f;
+    if (cx + rx < 0 || cy + ry < 0 || cx - rx > (float)W || cy - ry > (float)H) return;
+    int xa = cx - rx - 1.0f < 0 ? 0 : (int)(cx - rx - 1.0f), xb = cx + rx + 1.0f > (float)(W - 1) ? W - 1 : (int)(cx + rx + 1.0f);
+    int ya = cy - ry - 1.0f < 0 ? 0 : (int)(cy - ry - 1.0f), yb = cy + ry + 1.0f > (float)(H - 1) ? H - 1 : (int)(cy + ry + 1.0f);
+    int zq = k->zq + layer, grain = k->s < 9.0f ? 1 : (int)(k->s * 0.12f);        /* strands look wider as she comes near */
+    float ix = 1.0f / rx, iy = 1.0f / ry, edge = ((rx < ry ? rx : ry) * softness + 0.6f) * 256.0f, fire = (float)k->warm * (1.0f / 150.0f);
+    for (int y = ya; y <= yb; y++)
+        for (int x = xa; x <= xb; x++) {
+            float dx = ((float)x + 0.5f - cx) * ix, dy = ((float)y + 0.5f - cy) * iy, d2 = dx * dx + dy * dy;
+            if (d2 >= 1.0f || k->zb[y * W + x] < zq) continue;
+            float nz = 1.0f - d2 * 0.6f, key = -dx * 0.42f - dy * 0.50f + nz * 0.72f, rim = dx > 0 ? dx * d2 : 0.0f;
+            if (key < 0) key = 0;
+            float n = (float)(hash2((x - (int)k->bx) / grain + 4096, (y - (int)k->by) / (grain * 3) + 4096 + layer * 7) & 15u) * (1.0f / 15.0f);
+            int r, g, b;
+            if (white) {
+                float l = (0.40f + 0.58f * key * (0.75f + 0.25f * fire)) * (0.86f + 0.14f * n);
+                r = (int)(246.0f * l); g = (int)(238.0f * l); b = (int)(222.0f * l) + (int)(rim * 26.0f);
+            } else {
+                float l = key * (0.6f + 0.4f * fire);
+                l = l * l * 1.35f;                  /* a sheen, not a wash: most of her stays black */
+                r = 11 + (int)(l * 46.0f + n * 6.0f); g = 11 + (int)(l * 36.0f + n * 5.0f + rim * 30.0f); b = 15 + (int)(l * 30.0f + n * 6.0f + rim * 28.0f);
+            }
+            int a = (int)((1.0f - d2) * edge);
+            if (a >= 256) { uint8_t *px = k->rgb + (y * W + x) * 3; px[0] = sat8(r); px[1] = sat8(g); px[2] = sat8(b); k->zb[y * W + x] = (uint8_t)zq; }
+            else blend(k->rgb, x, y, r, g, b, a);
+        }
+}
+
+/* An eye: almond-shaped and tilted up at the outer corner, a yellow-green iris paler toward the pupil, an
+ * upright pupil that is a slit when she is calm and round when she is about to pounce, the shadow of the
+ * upper lid, and a point of light. `open` runs from 0 (shut) to 1. */
+static void cat_eye(const catctx *k, float u, float v, int side, float lookx, float looky, float open, float wide)
+{
+    float cx = k->bx + u * k->s, cy = k->by - v * k->s, rx = 0.33f * k->s, ry = 0.24f * k->s * open;
+    if (rx < 0.9f) rx = 0.9f;
+    if (ry < 0.35f) ry = 0.35f;
+    float px = lookx * 0.36f, py = looky * 0.30f, pw = 0.16f + 0.42f * wide;        /* pupil: where, and how wide, as parts of the eye */
+    if (pw * rx < 0.55f) pw = 0.55f / rx;
+    for (int y = (int)(cy - ry - 1.5f); y <= (int)(cy + ry + 1.5f); y++)
+        for (int x = (int)(cx - rx - 1.5f); x <= (int)(cx + rx + 1.5f); x++) {
+            if ((unsigned)x >= W || (unsigned)y >= H || k->zb[y * W + x] < k->zq) continue;
+            float dx = ((float)x + 0.5f - cx) / rx, dy = ((float)y + 0.5f - cy) / ry + 0.28f * dx * (float)side;     /* the outer corner sits higher */
+            float d2 = dx * dx + dy * dy * (1.0f + 0.5f * dx * dx);                                                   /* pinched toward the corners */
+            if (d2 >= 1.25f) continue;
+            if (d2 >= 1.0f) { blend(k->rgb, x, y, 10, 10, 10, 200); continue; }                                       /* the dark rim round the eye */
+            float qx = (dx - px) / pw, qy = (dy - py) / 0.78f, p2 = qx * qx + qy * qy;
+            float i2 = (dx - px) * (dx - px) + (dy - py) * (dy - py);
+            int r = 150 + (int)(70.0f * (1.0f - i2)), g = 196 + (int)(40.0f * (1.0f - i2)), b = 48 + (int)(40.0f * (1.0f - i2));
+            if (p2 < 1.0f) { r = 6; g = 8; b = 8; }
+            else if (i2 > 0.72f) { r = r * 3 / 5; g = g * 3 / 5; b = b / 2; }                                         /* darker ring at the edge of the iris */
+            if (dy < -0.30f) { r = r * 5 / 9; g = g * 5 / 9; b = b * 5 / 9; }                                         /* under the upper lid */
+            float hx = dx - px + 0.30f, hy = dy - py + 0.34f;
+            if (hx * hx + hy * hy < 0.05f && open > 0.6f) { r = 255; g = 255; b = 244; }                              /* the gleam */
+            uint8_t *q = k->rgb + (y * W + x) * 3;
+            q[0] = sat8(r); q[1] = sat8(g); q[2] = sat8(b);
+        }
+}
+
+/* `lookx`, `looky`: where she is looking (-1..1), which turns her whole head a little as well as her eyes.
+ * `open`: her eyelids. `wide`: how far her pupils have opened. `twitch`: one ear flicking. `wiggle`: the
+ * shuffle of her haunches before she pats. */
+static void cat(uint8_t *rgb, uint8_t *zb, float bx, float by, float s, int zq, float lookx, float looky, float open, float wide, float twitch, float wiggle, int warm)
+{
+    catctx k = { rgb, zb, bx, by, s, zq > 7 ? zq - 6 : 1, warm };
+    float hx = lookx * 0.16f, hy = -0.10f * wide + looky * 0.05f;        /* her head, turned toward what she watches and lowered as she fixes on it */
+    float fx = hx + lookx * 0.15f, fy = hy + looky * 0.07f;             /* her face, a little further round than the head */
+    float sway = wiggle * 0.09f;
 #define CX(u) (bx + (u) * s)
 #define CY(v) (by - (v) * s)
-    int fr = 20 + warm / 6, fg = 20 + warm / 14, fb = 26;              /* black fur, catching a little firelight */
-    int rr = 70 + warm / 2, rg = 46 + warm / 5, rb = 40;               /* and a warm rim where the fire is behind her */
-    if (s < 16.0f) {
-        ell(rgb, zb, CX(-0.08f), CY(1.98f), 1.86f * s, 2.12f * s, rr, rg, rb, zq);
-        ell(rgb, zb, CX(-0.07f), CY(4.06f), 1.25f * s, 1.08f * s, rr, rg, rb, zq);
+
+    /* nearest first: feet and the white socks of the forelegs */
+    for (int e = -1; e <= 1; e += 2) {
+        fur(&k, 0.50f * (float)e, 0.21f, 0.42f, 0.24f, 0, 1, 0.5f);
+        fur(&k, 0.48f * (float)e, 0.60f, 0.28f, 0.40f, 0, 1, 0.5f);
+        fur(&k, 1.26f * (float)e - sway, 0.19f, 0.44f, 0.21f, 0, 1, 0.5f);          /* hind feet, peeping out at each side */
     }
-    ell(rgb, zb, CX(0), CY(1.9f), 1.75f * s, 2.05f * s, fr, fg, fb, zq);                     /* body */
-    ell(rgb, zb, CX(-1.25f), CY(0.85f), 0.95f * s, 0.9f * s, fr, fg, fb, zq);                /* haunches */
-    ell(rgb, zb, CX(1.25f), CY(0.85f), 0.95f * s, 0.9f * s, fr, fg, fb, zq);
-    ell(rgb, zb, CX(0), CY(2.05f), 0.78f * s, 1.35f * s, 236, 232, 226, zq);                 /* white bib */
-    for (int k = -1; k <= 1; k += 2) {
-        ell(rgb, zb, CX(0.58f * (float)k), CY(1.05f), 0.32f * s, 0.95f * s, fr + 6, fg + 6, fb + 6, zq);          /* forelegs */
-        ell(rgb, zb, CX(0.60f * (float)k), CY(0.24f), 0.46f * s, 0.27f * s, 238, 236, 230, zq);                   /* white feet */
+    /* the white of her face: two small whisker pads, the chin, and the blaze running up between the eyes */
+    fur(&k, fx - 0.21f, 3.50f + fy, 0.27f, 0.23f, 1, 1, 0.5f);
+    fur(&k, fx + 0.21f, 3.50f + fy, 0.27f, 0.23f, 1, 1, 0.5f);
+    fur(&k, fx, 3.30f + fy, 0.22f, 0.16f, 1, 1, 0.5f);
+    fur(&k, fx, 4.00f + fy, 0.11f, 0.52f, 1, 1, 0.6f);
+    for (int e = -1; e <= 1; e += 2) fur(&k, 0.48f * (float)e, 1.25f, 0.30f, 0.95f, 1, 0, 0.5f);       /* forelegs */
+    /* head: a broad skull, and the long fur of the cheeks standing out at each side */
+    fur(&k, hx, 4.06f + hy, 1.22f, 1.02f, 2, 0, 0.6f);
+    fur(&k, hx - 0.96f, 3.66f + hy, 0.60f, 0.52f, 2, 0, 0.9f);
+    fur(&k, hx + 0.96f, 3.66f + hy, 0.60f, 0.52f, 2, 0, 0.9f);
+    /* ears, behind the top of the head: black outside, grey-pink within, the left one flicking now and then */
+    for (int e = -1; e <= 1; e += 2) {
+        float f = (float)e, tip = (e < 0 ? twitch * 0.24f : 0.0f) + lookx * 0.05f * f, x0 = hx + 1.14f * f, x1 = hx + (0.94f + tip) * f, x2 = hx + 0.22f * f;
+        tri(rgb, zb, CX(x0), CY(4.42f + hy), CX(x1), CY(5.74f + hy), CX(x2), CY(4.96f + hy), 20, 19, 24, k.zq + 3);
+        tri(rgb, zb, CX(hx + 1.00f * f), CY(4.70f + hy), CX(hx + (0.90f + tip) * f), CY(5.40f + hy), CX(hx + 0.52f * f), CY(4.96f + hy), 122, 86, 92, k.zq + 3);
+        if (s > 9.0f) { thin_line(rgb, CX(hx + 0.62f * f), CY(4.96f + hy), CX(hx + 0.82f * f), CY(5.24f + hy), 214, 210, 200, 150); thin_line(rgb, CX(hx + 0.74f * f), CY(4.90f + hy), CX(hx + 0.96f * f), CY(5.08f + hy), 214, 210, 200, 110); }
     }
-    for (int k = -1; k <= 1; k += 2) {                                                                              /* ears */
-        float e = (float)k;
-        tri(rgb, zb, CX(1.02f * e), CY(4.45f), CX(0.82f * e), CY(5.62f), CX(0.22f * e), CY(4.9f), fr, fg, fb, zq);
-        tri(rgb, zb, CX(0.86f * e), CY(4.72f), CX(0.78f * e), CY(5.3f), CX(0.46f * e), CY(4.88f), 150, 96, 100, zq);
-    }
-    ell(rgb, zb, CX(0), CY(4.0f), 1.17f * s, 1.02f * s, fr, fg, fb, zq);                     /* head */
-    tri(rgb, zb, CX(-0.2f), CY(3.9f), CX(0), CY(4.55f), CX(0.2f), CY(3.9f), 236, 232, 226, zq);     /* a white blaze up the nose */
-    ell(rgb, zb, CX(0), CY(3.6f), 0.58f * s, 0.4f * s, 238, 236, 230, zq);                   /* muzzle */
-    ell(rgb, zb, CX(0), CY(3.8f), 0.14f * s, 0.10f * s, 234, 150, 156, zq);                  /* nose */
-    for (int k = -1; k <= 1; k += 2) {
-        float e = (float)k, ex = CX(0.5f * e), ey = CY(4.14f);
-        ell(rgb, zb, ex, ey, 0.30f * s, 0.24f * s * blink + 0.3f, 180, 226, 70, zq);        /* eyes, wide in the dim room */
-        if (blink > 0.4f) {
-            ell(rgb, zb, ex + lookx * 0.12f * s, ey + looky * 0.08f * s, 0.14f * s, 0.21f * s * blink, 8, 10, 8, zq);
-            ell(rgb, zb, ex + lookx * 0.12f * s - 0.07f * s, ey - 0.08f * s, 0.05f * s + 0.2f, 0.05f * s + 0.2f, 255, 255, 240, zq);
-        }
-        if (s > 5.0f) for (int w = -1; w <= 1; w++)                                          /* whiskers */
-            thin_line(rgb, CX(0.35f * e), CY(3.6f), CX(1.75f * e), CY(3.62f + 0.24f * (float)w), 226, 226, 220, 150);
+    /* a white ruff below her chin and the bib down her chest, then the body behind them */
+    fur(&k, 0, 2.70f, 0.80f, 0.42f, 3, 1, 0.9f);
+    fur(&k, 0, 2.06f, 0.78f, 1.22f + 0.02f * fsin((float)warm * 0.05f), 3, 1, 0.8f);
+    fur(&k, sway * 0.3f, 2.84f, 1.10f, 1.00f, 4, 0, 0.7f);            /* shoulders */
+    fur(&k, sway * 0.6f, 1.84f, 1.40f, 1.80f, 4, 0, 0.7f);            /* body */
+    fur(&k, -1.04f + sway, 0.93f, 0.94f, 0.93f, 5, 0, 0.7f);          /* haunches */
+    fur(&k, 1.04f + sway, 0.93f, 0.94f, 0.93f, 5, 0, 0.7f);
+
+    /* her face, on top of the fur */
+    for (int e = -1; e <= 1; e += 2) cat_eye(&k, fx + 0.52f * (float)e, 4.14f + fy, e, lookx, looky, open, wide);
+    ell(rgb, zb, CX(fx), CY(3.72f + fy), 0.14f * s + 0.2f, 0.09f * s + 0.2f, 228, 140, 150, k.zq);         /* nose */
+    if (s > 8.0f) {
+        thin_line(rgb, CX(fx), CY(3.63f + fy), CX(fx), CY(3.52f + fy), 90, 70, 74, 220);                    /* the line down from it, and the mouth */
+        thin_line(rgb, CX(fx), CY(3.52f + fy), CX(fx - 0.20f), CY(3.43f + fy), 120, 104, 104, 180);
+        thin_line(rgb, CX(fx), CY(3.52f + fy), CX(fx + 0.20f), CY(3.43f + fy), 120, 104, 104, 180);
+        int count = s > 13.0f ? 4 : 2;
+        for (int e = -1; e <= 1; e += 2)                                                                     /* whiskers: long, fine, fanning out and drooping at the ends */
+            for (int w = 0; w < count; w++) {
+                float f = (float)e, a0 = 0.42f - (0.62f / (float)(count - 1)) * (float)w, x0 = fx + 0.40f * f, y0 = 3.54f + fy - 0.03f * (float)w, len = 1.5f - 0.1f * (float)w;
+                float x1 = x0 + len * 0.6f * f, y1 = y0 + a0 * 0.6f, x2 = x0 + len * f, y2 = y0 + a0 - 0.12f;
+                thin_line(rgb, CX(x0), CY(y0), CX(x1), CY(y1), 226, 224, 216, s > 13.0f ? 150 : 110); thin_line(rgb, CX(x1), CY(y1), CX(x2), CY(y2), 226, 224, 216, s > 13.0f ? 90 : 60);
+            }
+        if (s > 13.0f) for (int e = -1; e <= 1; e += 2)                                                      /* and two above each eye */
+            for (int w = 0; w < 2; w++) thin_line(rgb, CX(fx + 0.44f * (float)e), CY(4.50f + fy), CX(fx + (0.66f + 0.2f * (float)w) * (float)e), CY(5.04f + fy - 0.12f * (float)w), 216, 214, 206, 80);
     }
 #undef CX
 #undef CY
@@ -781,20 +875,25 @@ void train_frame(uint8_t *rgb)
         float ox2 = tp[0] - 0.2f - mx, oz2 = tp[1] - 0.6f - mz;                                              /* from there to the tip, lying across the track */
         float ang = flicked * 2.5f, cs = fcos(ang), sn = fsin(ang);
         float e2x = mx + ox2 * cs + oz2 * sn, e2z = mz - ox2 * sn + oz2 * cs, lift = 0.22f + 0.35f * fsin(flicked * 3.14159f);
-        wlimb(rgb, &e, CAT_X + 1.0f, 0.45f, CAT_Z - 0.4f, mx, 0.28f, mz, 0.46f, 24, 24, 30);
-        wlimb(rgb, &e, mx, 0.28f, mz, e2x, lift, e2z, 0.38f, 24, 24, 30);
+        wlimb(rgb, &e, CAT_X + 1.0f, 0.50f, CAT_Z - 0.4f, mx, 0.34f, mz, 0.62f, 26, 26, 32);      /* a long-haired cat's tail: full, and nearly as thick at the tip */
+        wlimb(rgb, &e, mx, 0.34f, mz, e2x, lift + 0.06f, e2z, 0.56f, 26, 26, 32);
         if (wproj(&e, CAT_X, 0.0f, CAT_Z, &px, &py, &s, &zc) && px > -6.0f * s && px < (float)W + 6.0f * s) {
-            float blink = 1.0f - bump(((float)(t % 130u) - 6.0f) * (1.0f / 5.0f));
-            float lookx = (32.0f - px) / (3.0f * s);                      /* her eyes follow the train */
+            float blink = 1.0f - bump(((float)(t % 150u) - 6.0f) * (1.0f / 5.0f));       /* a slow blink now and then */
+            float lookx = (32.0f - px) / (3.0f * s);                      /* she follows the train: with her eyes, and her head after them */
             if (lookx > 1.0f) lookx = 1.0f;
             if (lookx < -1.0f) lookx = -1.0f;
-            cat(rgb, zb, px, py, s, zq_of(zc), lookx, 0.6f + 0.4f * at_cat, blink, warm);
+            float wide = smooth((12.0f - to_paw) / 5.0f) * (1.0f - smooth((-2.0f - to_paw) / 3.0f));       /* her pupils open as it comes */
+            float wiggle = smooth((8.6f - to_paw) / 0.8f) * (1.0f - smooth((6.6f - to_paw) / 0.6f)) * fsin(ft * 1.7f);     /* the shuffle before the pat */
+            float twitch = bump(((float)((t + 40u) % 97u) - 8.0f) * (1.0f / 6.0f));
+            cat(rgb, zb, px, py, s, zq_of(zc), lookx, 0.5f + 0.5f * at_cat, 0.86f * blink + 0.14f * wide * blink, wide, twitch, wiggle, warm);
         }
         /* her near foreleg: from the shoulder out to the paw, which rests beside her, lifts, and pats the track */
         float sx = CAT_X + (pp[0] - CAT_X) * 0.22f, sz = CAT_Z + (pp[1] - CAT_Z) * 0.22f;
         float wx = sx + (pp[0] - sx) * paw_out, wz = sz + (pp[1] - sz) * paw_out, wy = 0.3f + 2.3f * paw_up;
         if (paw_out > 0.02f) {
-            wlimb(rgb, &e, sx, 2.3f, sz, wx, wy + 0.25f, wz, 0.62f, 26, 26, 32);
+            float jx = sx + (wx - sx) * 0.66f, jy = 2.3f + (wy + 0.25f - 2.3f) * 0.66f, jz = sz + (wz - sz) * 0.66f;       /* her wrist */
+            wlimb(rgb, &e, sx, 2.3f, sz, jx, jy, jz, 0.62f, 26, 26, 32);
+            wlimb(rgb, &e, jx, jy, jz, wx, wy + 0.25f, wz, 0.56f, 236, 232, 224);
             if (wproj(&e, wx, wy, wz, &px, &py, &s, &zc)) {
                 ell(rgb, 0, px, py, 0.62f * s, 0.40f * s, 240, 238, 232, 0);
                 if (wy > 0.9f) {                 /* lifted over us: the pads underneath */
@@ -826,3 +925,13 @@ void train_frame(uint8_t *rgb)
         }
     }
 }
+
+#ifdef FX_HOST
+/* for the preview program: the cat alone, at a chosen size and attitude, to judge her without riding the lap */
+void train_cat_card(uint8_t *rgb, float size, float lookx, float looky, float open, float wide, float twitch, float wiggle)
+{
+    static uint8_t zb[W * H];
+    for (int i = 0; i < W * H; i++) { zb[i] = 200; rgb[i * 3] = (uint8_t)(i / W > 54 ? 70 : 44); rgb[i * 3 + 1] = (uint8_t)(i / W > 54 ? 44 : 56); rgb[i * 3 + 2] = (uint8_t)(i / W > 54 ? 26 : 48); }
+    cat(rgb, zb, 32.0f, 56.0f, size, 60, lookx, looky, open, wide, twitch, wiggle, 130);
+}
+#endif
