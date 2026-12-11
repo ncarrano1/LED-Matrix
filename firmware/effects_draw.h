@@ -8,6 +8,13 @@
 #define H 64
 #endif
 
+/* For the few loops that run over the whole picture in a file that is otherwise built small: see the Makefile. */
+#if defined(__GNUC__) && !defined(__clang__)
+#define HOT __attribute__((optimize("O3")))
+#else
+#define HOT
+#endif
+
 /* ---------------------------------------------------------------- small maths */
 static inline uint8_t sat8(int v) { return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v); }
 

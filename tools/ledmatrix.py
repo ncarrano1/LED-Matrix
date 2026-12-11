@@ -35,7 +35,8 @@ VID, PID = 0x1209, 0x0001
 IMG_BYTES = 64 * 64 * 3
 INFO, WRITE, DELETE, CLEAR, SET, SHOW, LIVE, READ, LIST, DIAG, DFU, CLIP_BEGIN, CLIP_FRAME, CLIP_END, CLIP_INFO, EFFECT_ADD = range(1, 17)
 EFFECTS = ('fire', 'particles', 'life', 'tree', 'snow', 'lights', 'peppermint', 'sleigh', 'hearth', 'greeting', 'snowflakes', 'carol', 'santa', 'train',
-           'globe', 'frost', 'sweater', 'bauble', 'aurora')
+           'globe', 'frost', 'sweater', 'bauble', 'aurora',
+           'ski', 'cats', 'workshop', 'nativity', 'football', 'weights', 'cancan', 'sax')
 CHRISTMAS = EFFECTS[3:]
 ERRORS = {1: 'unknown command', 2: 'bad argument', 3: 'no room left on the board', 5: 'the flash chip did not store the photo',
           4: 'data damaged on the way'}

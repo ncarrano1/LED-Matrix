@@ -226,12 +226,17 @@ def firmware():
     d.rect(D[0], 126, D[1] - D[0], 264, *STYLE['fx'])
     d.text((D[0] + D[1]) / 2, 147, 'Animations', 14, bold=True)
     for i, (name, what) in enumerate((('effects.c', 'fire, particles, life; dispatch'), ('effects_xmas.c', 'eight Christmas scenes'),
-                                      ('effects_carol.c', "3D city: Scrooge, Santa"), ('effects_train.c', 'toy train under the tree'),
-                                      ('effects_winter.c', 'five winter scenes'), ('effects_draw.h', 'shared drawing helpers'))):
-        y = 156 + i * 38
-        d.rect(D[0] + 10, y, D[1] - D[0] - 20, 33, '#ffffff', GREEN, rx=5, sw=1)
-        d.text((D[0] + D[1]) / 2, y + 14, name, 11.5, bold=True)
-        d.text((D[0] + D[1]) / 2, y + 27, what, 10.5, fill=MUTED)
+                                      ('effects_carol.c', '3D city: Scrooge, Santa'), ('effects_train.c', 'toy train under the tree'),
+                                      ('effects_winter.c', 'five winter scenes'), ('effects_ski.c', "a skier's-eye run"),
+                                      ('effects_antics.c', 'four bits of slapstick'), ('effects_scenes.c', 'workshop, Nativity, sax'),
+                                      ('effects_draw.h, _figures.h, _fur.h', 'shared drawing helpers'))):
+        y = 155 + i * 26
+        d.rect(D[0] + 10, y, D[1] - D[0] - 20, 22, '#ffffff', GREEN, rx=5, sw=1)
+        if len(name) > 20:
+            d.text((D[0] + D[1]) / 2, y + 10, name, 9.5, bold=True)
+            d.text((D[0] + D[1]) / 2, y + 19, what, 8.5, fill=MUTED)
+        else:
+            d.text((D[0] + D[1]) / 2, y + 15, [(name, True, INK), ('  ' + what, False, MUTED)], 10)
     d.arrow([(C[1], 176), (D[0], 176)], GREEN, SIG, tail=True)
 
     # ---- drivers

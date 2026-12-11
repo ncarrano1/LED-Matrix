@@ -5,7 +5,8 @@
 
 const char *const effect_names[FX_COUNT] = { "fire", "particles", "life",
                                              "tree", "snow", "lights", "peppermint", "sleigh", "hearth", "greeting", "snowflakes", "carol", "santa", "train",
-                                             "globe", "frost", "sweater", "bauble", "aurora" };
+                                             "globe", "frost", "sweater", "bauble", "aurora",
+                                             "ski", "cats", "workshop", "nativity", "football", "weights", "cancan", "sax" };
 
 float fx_dt = 1.0f;
 static uint32_t rng_state = 0x1234567u;
@@ -267,6 +268,9 @@ void effect_init(unsigned id, uint32_t seed)
     else if (id == FX_SANTA) santa_init();
     else if (id == FX_TRAIN) train_init();
     else if (id >= FX_GLOBE && id <= FX_AURORA) winter_init(id);
+    else if (id == FX_SKI) ski_init();
+    else if (id == FX_CATS || id == FX_FOOTBALL || id == FX_WEIGHTS || id == FX_CANCAN) antics_init(id);
+    else if (id == FX_WORKSHOP || id == FX_NATIVITY || id == FX_SAX) scenes_init(id);
     else xmas_init(id);
 }
 
@@ -279,6 +283,9 @@ void effect_frame(unsigned id, uint8_t *rgb)
     else if (id == FX_SANTA) santa_frame(rgb);
     else if (id == FX_TRAIN) train_frame(rgb);
     else if (id >= FX_GLOBE && id <= FX_AURORA) winter_frame(id, rgb);
+    else if (id == FX_SKI) ski_frame(rgb);
+    else if (id == FX_CATS || id == FX_FOOTBALL || id == FX_WEIGHTS || id == FX_CANCAN) antics_frame(id, rgb);
+    else if (id == FX_WORKSHOP || id == FX_NATIVITY || id == FX_SAX) scenes_frame(id, rgb);
     else xmas_frame(id, rgb);
 }
 
@@ -295,5 +302,11 @@ uint32_t effect_min_ms(unsigned id)
     if (id == FX_GREETING) return 13500u;       /* the whole message once */
     if (id == FX_GLOBE) return 14000u;          /* long enough to see it shaken and the snow begin to settle */
     if (id == FX_FROST) return 27000u;          /* the window freezing over and thawing again */
+    if (id == FX_SKI) return 46500u;            /* one run, from the top to the lodge */
+    if (id == FX_CATS) return 26000u;           /* until both cats are looking out of the fallen tree */
+    if (id == FX_NATIVITY) return 40000u;       /* until everyone has arrived */
+    if (id == FX_FOOTBALL) return 16000u;       /* the run-up, the miss and the snowbank */
+    if (id == FX_WEIGHTS) return 28000u;        /* all four lifts */
+    if (id == FX_CANCAN) return 20000u;         /* from curtain up to curtain down */
     return 0;
 }

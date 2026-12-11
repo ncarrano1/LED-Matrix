@@ -8,6 +8,11 @@ enum { FX_FIRE, FX_PARTICLES, FX_LIFE,
        FX_CAROL, FX_SANTA,                                                                  /* effects_carol.c */
        FX_TRAIN,                                                                            /* effects_train.c */
        FX_GLOBE, FX_FROST, FX_SWEATER, FX_BAUBLE, FX_AURORA,                                /* effects_winter.c */
+       FX_SKI,                                                                              /* effects_ski.c */
+       FX_CATS,                                                                             /* effects_antics.c */
+       FX_WORKSHOP, FX_NATIVITY,                                                            /* effects_scenes.c */
+       FX_FOOTBALL, FX_WEIGHTS, FX_CANCAN,                                                  /* effects_antics.c */
+       FX_SAX,                                                                              /* effects_scenes.c */
        FX_COUNT };          /* the numbers are stored in flash: add new ones at the end */
 #define FX_FRAME_MS 33u
 extern const char *const effect_names[FX_COUNT];
@@ -28,6 +33,12 @@ void train_init(void);
 void train_frame(uint8_t *rgb);
 void winter_init(unsigned id);
 void winter_frame(unsigned id, uint8_t *rgb);
+void ski_init(void);
+void ski_frame(uint8_t *rgb);
+void antics_init(unsigned id);
+void antics_frame(unsigned id, uint8_t *rgb);
+void scenes_init(unsigned id);
+void scenes_frame(unsigned id, uint8_t *rgb);
 extern float fx_dt;                                 /* set by the caller: time since the last frame, in units of FX_FRAME_MS */
 unsigned effect_cadence(unsigned id);               /* panel refreshes each frame stays up */
 uint32_t effect_min_ms(unsigned id);                /* shortest time worth showing it for, or 0 */

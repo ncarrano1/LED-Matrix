@@ -17,10 +17,14 @@ OUT     = build/ledmatrix
 
 all: $(OUT).bin
 # The 3D animations are the heavy arithmetic, so those files alone are built for speed above all
-HEAVY   = build/effects_carol.o build/effects_train.o build/effects_winter.o
-build/effects_%.o: effects_%.c effects.h effects_draw.h Makefile
+HEAVY   = build/effects_carol.o build/effects_train.o build/effects_winter.o build/effects_ski.o build/effects_antics.o build/effects_scenes.o
+# ... except the figure scenes, which have time to spare and are a third of the size when built small
+SPEED   = -O3
+build/effects_antics.o build/effects_scenes.o: SPEED = -Os
+build/effects_ski.o: SPEED = -O2
+build/effects_%.o: effects_%.c effects.h effects_draw.h effects_figures.h effects_fur.h Makefile
 	@mkdir -p build
-	$(CC) $(CFLAGS) -O3 -ffast-math -c $< -o $@
+	$(CC) $(CFLAGS) $(SPEED) -ffast-math -c $< -o $@
 $(OUT).elf: $(SRC) $(HDR) $(HEAVY) stm32f411ce.ld Makefile
 	@mkdir -p build
 	$(CC) $(CFLAGS) $(SRC) $(HEAVY) $(LDFLAGS) -lgcc -o $@

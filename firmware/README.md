@@ -21,7 +21,12 @@ as clips in the same slideshow. Everything is uploaded over USB with
 | `effects_carol.c` | The 3D city, and the two rides through it: Scrooge's flight and Santa's sleigh ride |
 | `effects_train.c` | The toy train: a lap round the Christmas tree from the locomotive |
 | `effects_winter.c` | Five more Christmas scenes: snow globe, frosty window, sweater, bauble, northern lights |
-| `effects_draw.h` | Drawing and arithmetic helpers shared by those three files |
+| `effects_ski.c` | A ski run seen through the skier's goggles |
+| `effects_antics.c` | Four bits of slapstick: two cats and a Christmas tree, the football, peppermint weightlifting, a can-can line |
+| `effects_scenes.c` | Three quieter scenes: the elves' workshop, the Nativity, a sax player in the studio |
+| `effects_draw.h` | Drawing and arithmetic helpers shared by the files above |
+| `effects_figures.h` | Jointed figures for the last two files: limbs that reach for a point, an elf, a reindeer, a Santa hat |
+| `effects_fur.h` | Cat fur and cats' eyes, shared by the train's cat and the two in the tree |
 | `hw.h`, `startup.c`, `stm32f411ce.ld` | Register addresses, reset code, memory map |
 | `test_pattern/` | The first, stand-alone test pattern firmware |
 
@@ -191,7 +196,7 @@ arrive.
 
 ## Built-in animations
 
-Nineteen animations are drawn live by the board, pixel by pixel. Three
+Twenty-seven animations are drawn live by the board, pixel by pixel. Three
 general ones are in `effects.c`. Each can be added to the slideshow like a photo, from the
 app or with `ledmatrix.py animation NAME`. It runs for the
 time per photo and then gives way; if it is the only thing stored it
@@ -216,9 +221,9 @@ Eight more are Christmas scenes, in `effects_xmas.c`:
 | `greeting` | "MERRY CHRISTMAS * HO HO HO" scrolling in snow-capped red and green letters |
 | `snowflakes` | Six-armed snow crystals in three sizes drifting down at different depths, glinting as they fall, over fine distant snow |
 
-`ledmatrix.py animation christmas` adds all eight, both flights and the
-toy train; the app has a button
-for each and one for all.
+`ledmatrix.py animation christmas` adds every Christmas animation: these
+eight and all the ones described below. The app has a button for each
+and one for all.
 
 ![Christmas animations](../docs/img/christmas.png)
 
@@ -425,6 +430,52 @@ from the sky above them.
 On the board these take 13 to 22 ms a frame (the bauble is the slowest),
 so all five run at the full 28.8 frames a second.
 
+### Eight stories and scenes (`effects_ski.c`, `effects_antics.c`, `effects_scenes.c`)
+
+| Animation | What it shows | Length |
+|---|---|---|
+| `ski` | A ski run through the skier's goggles: off from the top at dusk, weaving through pines, round a polar bear that rears up, between a mother bear and her cub, over a jump, and in under the finish banner to a lit lodge | 46 s |
+| `cats` | Two tuxedo cats, one slim and one round, watch a Christmas tree, spring into it one after the other, and bring it down; then both look out of the branches with their eyes shut in a smile | 26 s |
+| `workshop` | The elves' workshop: one hammers a toy together, one paints it, one wraps it, and a belt carries the parcel to Santa's sack. A new toy every 8 seconds: train, teddy bear, drum | loops |
+| `nativity` | The stable under the star: Mary, Joseph and the child; then the wise men, seen far off on the ridge before they walk in and kneel; then an ox, a donkey and sheep | 40 s |
+| `football` | An elf holds a football for a reindeer to kick and whisks it away at the last moment; the reindeer sails into a snowbank | 16 s |
+| `weights` | Elves lifting barbells whose plates are giant peppermints. A small one lifts 25, a middling one struggles 100 up, a burly one cannot shift 500, and the small one comes back and holds it up in one hand | 28 s |
+| `cancan` | A can-can line in Santa hats on a little stage: an elf, a reindeer, a snowman, a polar bear, a penguin and a gingerbread man | 20 s |
+| `sax` | A sax player with long curly hair at the microphone in a recording studio, the meters and tape reels going in the control room behind; the notes drift out short, or stretch as far as a long one is held | loops |
+
+![Five moments from each of the eight](../docs/img/stories.png)
+
+The slideshow keeps each story on screen for its whole length, whatever
+the time per photo is set to.
+
+**The ski run** is a flat sheet of snow in perspective: each row of the
+picture is one distance down the hill, and trees, bears and the lodge
+are flat cut-outs stood on it and drawn from the farthest to the
+nearest. The skier follows a line fixed in advance and nothing is
+planted on it, so the way is always clear. The trees that seem to be
+dead ahead stand where he was heading a moment before he turned. The
+picture leans into each bend, and he slows for the bears so that they
+loom for longer.
+
+**The figures** in the other seven are built from a few jointed parts
+(`effects_figures.h`). A limb is given its two ends and its two lengths,
+and the elbow or knee is put where they meet, so a hand can be told to
+hold a hammer or a bar and the arm follows. Each story is a list of
+times: every movement is a smooth ramp between two of them.
+
+**The cats** use the fur of the cat who watches the toy train
+(`effects_fur.h`). The tree is one function of two numbers, how far up
+the trunk and how far to the side, so rocking it or laying it flat is
+only a matter of asking that function about a turned point.
+
+**Speed and size.** The seven figure scenes have time to spare, so
+their two files are built for small size (`-Os`), with only the loops
+that run over the whole picture built for speed; the Makefile says how.
+That keeps the firmware at 325 KiB of the 512 KiB the chip holds. On the
+board the slowest frame is 27 ms (the weightlifting, with its two big
+peppermints) and the others 13 to 24 ms, so all eight run at the full
+28.8 frames a second.
+
 ### Frame pacing
 
 Every animation frame stays on the panel for a whole number of panel
@@ -447,7 +498,7 @@ The particle maths uses the STM32's floating-point unit, so the firmware
 is built with hard-float. All the animations share one 12 KiB block of
 memory, since only one runs at a time.
 
-Neither file has hardware access, and both also build on a computer:
+None of the animation files has hardware access, and all also build on a computer:
 `tools/effects_preview.sh` writes sample frames of every animation to
 `docs/img/animations.png`.
 
